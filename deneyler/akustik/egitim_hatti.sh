@@ -2,7 +2,7 @@
 # Whisper denetiminden sonraki tam hat: veri hazırlama -> akustik model eğitimi -> örnekleme ayarı ölçümü.
 # Çözücü önceden o sese uyarlanmış olmalı: agirliklar/decoder_<ad>.pt (bkz. cozucu_uyarla.py).
 #
-# Kullanım (Ema/deneyler klasöründe, Mac uyumasın diye):
+# Kullanım (deneyler klasöründe, Mac uyumasın diye):
 #   caffeinate -is bash akustik/egitim_hatti.sh <veri klasörü> <ad> [adım]
 #   caffeinate -is bash akustik/egitim_hatti.sh veri/kayit_chatterbox benim_sesim 20000
 # Çıktı: akustik/agirliklar/ema_<ad>.pt

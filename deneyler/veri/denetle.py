@@ -4,7 +4,7 @@ Büyük TTS modelleri arada kelime atlar, tekrarlar ya da uydurur; bu cümleler 
 Her iki taraf da EMA'nın kendi metin işleyicisinden geçirilir (Whisper rakam yazar, okunuş yazıyla yazar),
 sonra harf ve kelime hata oranları hesaplanır.
 
-Çalıştırmak için (Ema/deneyler klasöründe):
+Çalıştırmak için (deneyler klasöründe):
     .venv/bin/python veri/denetle.py
 Çıktı: <veri>/denetim.tsv  (id, cer, wer, harf_sn, gecti, whisper)
 """

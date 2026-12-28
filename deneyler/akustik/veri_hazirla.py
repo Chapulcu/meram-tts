@@ -13,7 +13,7 @@ hizalaması gerekmez, kelimelerin seste nerede başladığını bilmek yeter.
    kadar sürer.
 4. VoxCPM2'nin kodlayıcısı sesi EMA'nın latentlerine çevirir.
 
-Çalıştırmak için (Ema/deneyler klasöründe):
+Çalıştırmak için (deneyler klasöründe):
     .venv/bin/python akustik/veri_hazirla.py
 Çıktı: akustik/veri/parca_XXXX.pt (her biri en çok 500 cümlelik liste) ve akustik/veri/ozet.tsv
 """

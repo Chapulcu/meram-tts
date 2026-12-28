@@ -6,7 +6,7 @@ taklit etmeyi öğrenir. Kayıp çok çözünürlüklü STFT + log-mel; GAN yok,
 Veri: eğitim için Chatterbox klonunun ilk kısmı; ölçüm için klonun ayrılan son kısmı (görülmemiş cümleler)
 ve gerçek kayıt (hiç görülmemiş, asıl ses).
 
-Çalıştırmak için (Ema/deneyler klasöründe):
+Çalıştırmak için (deneyler klasöründe):
     .venv/bin/python cozucu_uyarla.py --ad kadin --egitim a.wav b.m4a --dogrulama-sn 30 --test gercek.wav
 """
 

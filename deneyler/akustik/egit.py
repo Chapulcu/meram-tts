@@ -13,7 +13,7 @@ Model sıfırdan değil EMA'nın ağırlıklarından başlar: Türkçe okumayı 
 Bilinen sınır: yayımlanan model DMD2 ile 4 adıma damıtılmış bir öğrenci; burada düz akış eşlemeyle
 eğitiliyor. Ses biraz yumuşayabilir; gerekirse sonraki adım yeniden damıtma.
 
-Çalıştırmak için (Ema/deneyler klasöründe):
+Çalıştırmak için (deneyler klasöründe):
     .venv/bin/python akustik/egit.py --adim 3000
 Çıktı: akustik/agirliklar/ema_<ad>.pt (EMA'nın kendi biçiminde) ve akustik/cikti/<ad>/ altında örnek sesler
 """

@@ -4,7 +4,7 @@
 # Üretim bitince Whisper denetimi kendiliğinden çalışır.
 #
 # Gerekenler (ortam değişkeni): CHATTERBOX_PYTHON (chatterbox-tts kurulu Python), REF (sesinin 5-20 sn'lik
-# temiz kaydı), CIKTI (çıktı klasörü). Başlatmak için (Ema/deneyler klasöründe), Mac uyumasın diye:
+# temiz kaydı), CIKTI (çıktı klasörü). Başlatmak için (deneyler klasöründe), Mac uyumasın diye:
 #   export CHATTERBOX_PYTHON=~/chatterbox/.venv/bin/python REF=~/sesim.wav CIKTI=veri/kayit_chatterbox
 #   mkdir -p $CIKTI/loglar && nohup caffeinate -is bash veri/uret_parti.sh 11000 > $CIKTI/loglar/parti.log 2>&1 &
 # İlerleme:  CIKTI=veri/kayit_chatterbox bash veri/durum.sh

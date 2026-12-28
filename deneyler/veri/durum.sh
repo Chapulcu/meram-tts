@@ -1,5 +1,5 @@
 #!/bin/bash
-# Veri üretiminin ilerlemesini gösterir.  Kullanım (Ema/deneyler klasöründe): CIKTI=veri/kayit_chatterbox bash veri/durum.sh [toplam]
+# Veri üretiminin ilerlemesini gösterir.  Kullanım (deneyler klasöründe): CIKTI=veri/kayit_chatterbox bash veri/durum.sh [toplam]
 cd "$(dirname "$0")/.."
 D=${CIKTI:?"üretim klasörü gerekli (örn. CIKTI=veri/kayit_chatterbox)"}
 TOPLAM=${1:-11000}

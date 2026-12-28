@@ -10,6 +10,8 @@ EMA Lightning — Canberk Aslan — Apache License 2.0
   EMA Lightning'in ema.pt (akustik model) ve decoder.pt (çözücü) ağırlıklarından türetilmiştir; yeni seslerle
   (Elif, Kerem, Defne) üretilmiş yaklaşık 10'ar saatlik sentetik veriyle ince ayarlanmışlardır.
   EMA Lightning'in kodu değiştirilmeden, Python paketi (ema-lightning) olarak kullanılır.
+  Meram'da eklenenler: ince ayarlı sesler için çok adımlı örnekleyici (deneyler/akustik/ornekle.py), okunuş kuralları
+  (okunus.py), uygulama, API ve eğitim hattı. Meram bağımsız bir projedir; EMA Lightning'in resmî sürümü değildir.
 
 normalizer-tr — Erdem Tuna — Apache License 2.0 (Türkçe metin normalleştirme; bağımlılık olarak kullanılır)
   https://github.com/erdemtuna/normalizer-tr
@@ -20,3 +22,9 @@ VoxCPM2 — OpenBMB — Apache License 2.0 (seslerin tasarımı, sentetik eğiti
 
 Mozilla Common Voice Türkçe cümle derlemi — CC0 (eğitim cümleleri)
   https://github.com/common-voice/common-voice
+
+Whisper large-v3-turbo — OpenAI — MIT (eğitim verisinin denetimi, kelime zamanları ve ölçüm; bu depoda dağıtılmaz)
+  https://huggingface.co/openai/whisper-large-v3-turbo
+
+Chatterbox — Resemble AI — MIT (kayıttan ses klonlayan isteğe bağlı eğitim yolu; bu depoda dağıtılmaz)
+  https://github.com/resemble-ai/chatterbox

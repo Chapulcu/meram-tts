@@ -1,6 +1,6 @@
 """Meram API'si (Türkçe seslendirme): başka uygulamalar metni buradan sese çevirir.
 
-Çalıştırmak için (Ema klasöründe):
+Çalıştırmak için (proje klasöründe):
     uv run python api.py                         # yalnızca bu bilgisayardan: http://127.0.0.1:8000
     EMA_API_ANAHTARI=gizli EMA_API_HOST=0.0.0.0 uv run python api.py     # ağdaki diğer cihazlardan da
 Belgeler ve deneme ekranı: http://127.0.0.1:8000/docs

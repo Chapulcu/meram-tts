@@ -2,7 +2,7 @@
 # Seçilen bir sentetik sesin baştan sona hattı: VoxCPM2 veri üretimi -> Whisper denetimi -> çözücü uyarlaması
 # -> eğitim verisi -> akustik model eğitimi -> ölçüm. Bitince Streamlit uygulaması sesi kendiliğinden bulur.
 #
-# Kullanım (Ema klasöründe, Mac uyumasın ve oturumdan bağımsız sürsün diye):
+# Kullanım (proje klasöründe, Mac uyumasın ve oturumdan bağımsız sürsün diye):
 #   nohup caffeinate -is bash sesler/ses_hatti.sh kadin > sesler/kadin_hat.log 2>&1 &
 # Kısa deneme:  ADET=60 ADIM=200 COZUCU_ADIM=100 DOGRULAMA=5 bash sesler/ses_hatti.sh kadin
 # Her adım kaldığı yerden sürer; yarıda kalırsa aynı komutla yeniden başlatılabilir.

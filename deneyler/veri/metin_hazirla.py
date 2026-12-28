@@ -7,7 +7,7 @@ Her cümle normalizer-tr ile okunuş biçimine çevrilir (sayılar, tarihler, k�
 çünkü EMA da metni modele aynı şekilde verir; Chatterbox'a da bu okunuş verilir ki ses ile metin
 birebir eşleşsin.
 
-Çalıştırmak için (Ema/deneyler klasöründe):
+Çalıştırmak için (deneyler klasöründe):
     .venv/bin/python veri/metin_hazirla.py --adet 60000
 Çıktı: veri/cumleler.tsv  (id, kaynak, metin, okunus)
 """

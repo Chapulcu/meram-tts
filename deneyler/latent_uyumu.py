@@ -9,7 +9,7 @@ ve EMA'nın küçük çözücüsü (decoder.pt) yeniden kullanılabilir.
   C. Başka bir sesi VoxCPM2 ile kodla, EMA'nın çözücüsüyle geri çöz; ses korunuyor mu?
      Varsayılan ses macOS'un Yelda'sı; --kayit ile kendi kaydın kullanılır.
 
-Çalıştırmak için (Ema/deneyler klasöründe):
+Çalıştırmak için (deneyler klasöründe):
     .venv/bin/python latent_uyumu.py
     .venv/bin/python latent_uyumu.py --kayit ~/Desktop/benim_sesim.m4a
 

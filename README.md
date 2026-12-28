@@ -43,6 +43,23 @@ uv run python api.py                 # API: http://127.0.0.1:8000  (belgeler: /d
 İlk çalıştırmada EMA Lightning'in kendi ağırlıkları Hugging Face'ten iner (~35 MB); ince ayarlı seslerin ağırlıkları
 bu depoda.
 
+## EMA Lightning'e göre neler değişti
+
+Meram, Canberk Aslan'ın [EMA Lightning](https://github.com/canberk7/ema-lightning) modelinin üzerine kuruludur;
+bağımsız bir projedir, EMA Lightning'in resmî bir sürümü değildir. Mimari ve temel ağırlıklar EMA Lightning'e aittir.
+
+| Bileşen | EMA Lightning'den gelen | Meram'da değişen ya da eklenen |
+|---|---|---|
+| Akustik model | Mimari ve başlangıç ağırlıkları (`ema.pt`) | Elif, Kerem ve Defne için ayrı ayrı ince ayar; her ses için yaklaşık 10 saat sentetik veri (`ema_*.pt`) |
+| Çözücü | Mimari ve başlangıç ağırlıkları (`decoder.pt`) | VoxCPM2'nin çözücüsü öğretmen alınarak her sese uyarlandı (`decoder_*.pt`) |
+| Örnekleyici | 4 adımlı, damıtılmış | İnce ayarlı seslerde çok adımlı Euler ve yönlendirme (CFG); `deneyler/akustik/ornekle.py` |
+| Metin hazırlığı | normalizer-tr ile sayı, tarih ve tutar okuma | Ondan önce çalışan ek kurallar: adres, telefon, kesir, plaka, kod, eğik çizgi, kesme işaretli ekler; `okunus.py` |
+| Kullanım | Python paketi ve kendi API sunucusu | Streamlit uygulaması, belgeden seslendirme, Meram seslerini sunan ayrı bir OpenAI uyumlu API, macOS servisi, Hugging Face Space üreticisi |
+| Eğitim | Eğitim kodu depoda yok | Veri üretiminden ölçüme kadar bütün ince ayar hattı; `deneyler/` ve `sesler/` |
+
+`ema-lightning` paketinin kodu değiştirilmedi, bağımlılık olarak kullanılıyor. Uygulamadaki "EMA (orijinal)" sesi
+özgün ağırlıklarla çalışır.
+
 ## Uygulama
 
 - **Metin:** yaz, sesi seç, dinle ya da WAV olarak indir.
@@ -124,6 +141,7 @@ kullanılıyor; robotiklik ve titrek perde ancak bununla ve ~10 saatlik veriyle 
 ```
 app.py, api.py              Streamlit uygulaması, API
 ses_kaydi.py                seslerin ortak listesi (uygulama + API)
+okunus.py                   metni okunuşa hazırlayan kurallar (adres, telefon, kod, ekler); testi test_okunus.py
 belge.py, ses_dosyasi.py    belge okuyucular, uzun ses yazımı (MP3 akışı, 4 GB'lık WAV sınırına karşı parçalama)
 servis/                     macOS servisleri, Hugging Face Space üretimi ve şablonları
 deneyler/                   eğitim hattı; agirliklar/ ve akustik/agirliklar/ ince ayarlı sesler
@@ -136,12 +154,27 @@ sesler/                     VoxCPM2 ile ses tasarımı ve tam ses hattı
 Sesleri gerçek bir kişinin sesiymiş gibi sunmayın; dolandırıcılıkta ya da başkasının yerine geçmek için kullanmayın.
 Birinin sesini klonlayacaksanız onun açık izni olmalı.
 
-## Lisans ve teşekkür
+## Kaynaklar ve lisans
 
-Apache License 2.0 (bkz. `LICENSE` ve `NOTICE`). İnce ayarlı ağırlıklar EMA Lightning'in ağırlıklarından
-türetilmiştir.
+Meram, Apache License 2.0 ile lisanslıdır (bkz. `LICENSE`). Kaynakların ayrıntılı dökümü ve değişiklik bildirimi
+`NOTICE` dosyasındadır; projeyi ya da ağırlıkları dağıtırken iki dosyayı da koruyun.
 
-- [EMA Lightning](https://huggingface.co/canberkkkkkk/ema-lightning), Canberk Aslan, Apache 2.0
-- [normalizer-tr](https://github.com/erdemtuna/normalizer-tr), Erdem Tuna, Apache 2.0
-- [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2), OpenBMB, Apache 2.0
-- [Mozilla Common Voice](https://github.com/common-voice/common-voice) Türkçe cümle derlemi, CC0
+| Kaynak | Sahibi | Lisans | Meram'daki yeri |
+|---|---|---|---|
+| [EMA Lightning](https://huggingface.co/canberkkkkkk/ema-lightning) ([kod](https://github.com/canberk7/ema-lightning)) | Canberk Aslan | Apache 2.0 | Temel model; ince ayarlı ağırlıklar bundan türetildi |
+| [normalizer-tr](https://github.com/erdemtuna/normalizer-tr) | Erdem Tuna | Apache 2.0 | Türkçe metin normalleştirme |
+| [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) | OpenBMB | Apache 2.0 | Ses tasarımı, sentetik eğitim verisi, çözücünün öğretmeni |
+| [Common Voice](https://github.com/common-voice/common-voice) Türkçe cümleleri | Mozilla | CC0 | Eğitim cümleleri |
+| [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT | Eğitim verisinin denetimi, kelime zamanları, ölçüm |
+| [Chatterbox](https://github.com/resemble-ai/chatterbox) | Resemble AI | MIT | Kayıttan ses klonlayan isteğe bağlı eğitim yolu; yayımlanan seslerde kullanılmadı |
+
+EMA Lightning'e atıf:
+
+```bibtex
+@misc{aslan2026emalightning,
+  title  = {EMA Lightning: Tiny, Fast and Accurate Turkish Text to Speech},
+  author = {Aslan, Canberk},
+  year   = {2026},
+  url    = {https://github.com/canberk7/ema-lightning}
+}
+```
