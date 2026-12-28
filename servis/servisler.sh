@@ -10,7 +10,7 @@
 # projede; kod değişince ya da yeni bir ses eğitilince kopyayı "guncelle" yeniler.
 # Uygulamanın belge çıktıları kalıcı ve kolay bulunur bir yerde durur: ~/Music/EMA Seslendirme
 #
-# Kullanım (Ema klasöründe):
+# Kullanım (proje klasöründe):
 #   bash servis/servisler.sh kur          # kopyala, Python ortamını kur, iki servisi başlat
 #   bash servis/servisler.sh guncelle     # kod ya da ses dosyaları değişince: kopyayı yenile, ikisini yeniden başlat
 #   bash servis/servisler.sh durum
@@ -48,7 +48,7 @@ secilen() { [ -n "${1:-}" ] && echo "$1" || echo "${HIZMETLER[@]}"; }
 
 kopyala() {
   mkdir -p "$CALISMA/deneyler/akustik/agirliklar" "$CALISMA/deneyler/agirliklar" "$CALISMA/.streamlit"
-  cp "$PROJE"/api.py "$PROJE"/app.py "$PROJE"/belge.py "$PROJE"/ses_kaydi.py "$PROJE"/ses_dosyasi.py "$CALISMA/"
+  cp "$PROJE"/api.py "$PROJE"/app.py "$PROJE"/belge.py "$PROJE"/ses_kaydi.py "$PROJE"/ses_dosyasi.py "$PROJE"/okunus.py "$CALISMA/"
   # Kişisel sesler isteğe bağlı (kisisel_sesler.ornek.py); yoksa eski kopya da kaldırılır
   if [ -f "$PROJE/kisisel_sesler.py" ]; then cp "$PROJE/kisisel_sesler.py" "$CALISMA/"; else rm -f "$CALISMA/kisisel_sesler.py"; fi
   cp "$PROJE/deneyler/akustik/ornekle.py" "$CALISMA/deneyler/akustik/"

@@ -1,0 +1,193 @@
+"""Metni seslendirmeden önce okunuşa hazırlayan ön düzeltme; normalizer-tr'den önce çalışır.
+
+normalizer-tr sayıları, tarihleri, tutarları ve IBAN'ı iyi okur; çözemediği yazımları ise harfiyen söyler:
+"12/B" -> "bir iki eğik çizgi be", "M'si" -> "me kesme se i". Buradaki kurallar yalnızca bu tür yazımlara
+dokunur, düz cümleler olduğu gibi geçer:
+
+    adres        No:12/B D:7            numara on iki be daire yedi
+    kesir        3/4'ü, 7/24            dörtte üçü, yedi yirmi dört
+    eğik çizgi   Bornova/İzmir          Bornova, İzmir
+    ekler        1990'lı, SMS'le, D'nin bin dokuz yüz doksanlı, se me sele, denin
+    telefon      0532 123 45 67         sıfır beş yüz otuz iki, yüz yirmi üç, kırk beş, altmış yedi
+    kart, TC     4543 1234 5678 9010    dört beş dört üç, bir iki üç dört, …
+    plaka, kod   35 ABC 123, TK 2412    otuz beş a be ce yüz yirmi üç, te ka iki bin …
+"""
+import re
+
+from normalizer_tr import Normalizer
+
+_normalizer = Normalizer()
+HARF = {"a": "a", "b": "be", "c": "ce", "ç": "çe", "d": "de", "e": "e", "f": "fe", "g": "ge", "ğ": "yumuşak ge",
+        "h": "he", "ı": "ı", "i": "i", "j": "je", "k": "ke", "l": "le", "m": "me", "n": "ne", "o": "o", "ö": "ö",
+        "p": "pe", "r": "re", "s": "se", "ş": "şe", "t": "te", "u": "u", "ü": "ü", "v": "ve", "y": "ye", "z": "ze",
+        "q": "kü", "w": "ve", "x": "iks"}
+RAKAM = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+IYELIK = {"bir": "biri", "iki": "ikisi", "üç": "üçü", "dört": "dördü", "beş": "beşi", "altı": "altısı",
+          "yedi": "yedisi", "sekiz": "sekizi", "dokuz": "dokuzu"}
+BUYUK = "A-ZÇĞİÖŞÜ"
+KUCUK = "a-zçğıöşü"
+UNLU = set("AEIİOÖUÜ")
+KESME = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "´": "'", "`": "'"})
+EK = rf"(?:'([{KUCUK}]+))?"
+# Adres kısaltmaları yalnızca bir addan ya da sokak numarasından sonra açılır ("Atatürk Cad.", "1734 Sok.")
+ADRES = {"mah": "Mahallesi", "cad": "Caddesi", "cd": "Caddesi", "sok": "Sokak", "sk": "Sokak", "blv": "Bulvarı",
+         "bulv": "Bulvarı", "apt": "Apartmanı"}
+
+
+def _oku(metin):
+    try:
+        return _normalizer.normalize(metin, ambiguity_policy="fallback").normalized_text.strip()
+    except Exception:
+        return metin
+
+
+def _kucuk(s):
+    return s.replace("İ", "i").replace("I", "ı").lower()
+
+
+def _harfler(s, k="ka"):
+    """Harf harf okunuş. Kısaltma ve kodlarda K "ka" diye okunur (KDV, TK); tek harfte "ke"."""
+    return " ".join(k if h == "k" else HARF.get(h, h) for h in _kucuk(s))
+
+
+def _rakamlar(s):
+    return " ".join(RAKAM[int(c)] for c in s)
+
+
+def _sayi(s):
+    """Baştaki sıfırlar tek tek, gerisi sayı olarak: "05" -> "sıfır beş", "123" -> "yüz yirmi üç"."""
+    gerisi = s.lstrip("0")
+    return " ".join(["sıfır"] * (len(s) - len(gerisi)) + ([_oku(gerisi)] if gerisi else []))
+
+
+def _ekle(okunus, ek):
+    return okunus + (ek or "")
+
+
+# ---------------------------------------------------------------- kurallar
+
+def _telefon(m):
+    on, alan, uc, a, b, ek = m.groups()
+    bas = ["artı doksan"] if on.startswith("+") else []
+    alan_okunus = _sayi(alan) if bas else "sıfır " + _sayi(alan)
+    return _ekle(", ".join([*bas, alan_okunus, _sayi(uc), _sayi(a), _sayi(b)]), ek)
+
+
+def _telefon_kisa(m):   # 0850 222 0 333
+    alan, *gruplar, ek = m.groups()
+    return _ekle(", ".join(["sıfır " + _sayi(alan), *(_sayi(g) for g in gruplar)]), ek)
+
+
+def _gruplu_rakam(m):
+    s = re.sub(r"\D", "", m[1])
+    boy = 4 if len(s) == 16 else 3
+    return _ekle(", ".join(_rakamlar(s[i:i + boy]) for i in range(0, len(s), boy)), m[2])
+
+
+def _kesir(m):
+    pay, payda, ek = m.groups()
+    if not 0 < int(pay) < int(payda) <= 10:
+        return m[0]
+    bulunma = {3: "te", 4: "te", 5: "te", 6: "da", 9: "da", 10: "da"}.get(int(payda), "de")
+    okunus = f"{_oku(payda)}{bulunma} "
+    pay = _oku(pay)
+    if ek and (e := re.fullmatch(r"s?[ıiuü](n.*)?", ek)):   # 1/2'si -> ikide biri, 1/4'ünü -> dörtte birini
+        iyelik = IYELIK[pay]
+        kuyruk = e[1] or ""
+        for unlu in "ıiuü":     # ekin ünlüsü yazımdan değil okunuştan gelir: ünü -> ini
+            kuyruk = kuyruk.replace(unlu, iyelik[-1])
+        return okunus + iyelik + kuyruk
+    return okunus + _ekle(pay, ek)
+
+
+def _egik_cizgi(m):
+    """Geriye kalan eğik çizgiler: "kilometre bölü saat" gibi bilinen birimleri normalizer-tr'ye bırakır."""
+    sol, sag = m.groups()
+    if re.search(r"\d ?$", m.string[:m.start()]) and "eğik" not in _oku("5 " + m[0]):   # 90 km/sa
+        return m[0]
+    if _kucuk(m[0]) == "ve/veya":
+        return "ve veya"
+    parcalar = []
+    for p in (sol, sag):
+        if p.isdigit():
+            p = _sayi(p)
+        elif len(p) == 1 and p.isalpha():
+            p = HARF.get(_kucuk(p), p)
+        parcalar.append(p)
+    return (" " if sol.isdigit() else ", ").join(parcalar)
+
+
+def _web(m):
+    """www.site.com.tr/kurs -> ve ve ve nokta site nokta com nokta te re slaş kurs"""
+    adres = m[1].rstrip("./?=&%-")
+    son = m[0][m[0].rindex(adres) + len(adres):].lstrip("/")
+    parcalar = []
+    for p in re.findall(r"[^\W\d_]+|\d+|[./_-]", adres):
+        if p in "./_-":
+            p = {".": "nokta", "/": "slaş", "_": "alt çizgi", "-": "tire"}[p]
+        elif p.isdigit():
+            p = _rakamlar(p)
+        elif _kucuk(p) == "www":
+            p = "ve ve ve"
+        elif len(p) <= 3 and not UNLU & set(p.upper()):
+            p = _harfler(p)
+        parcalar.append(p)
+    return " ".join(parcalar) + son
+
+
+def _ekli(m):
+    """Kesme işaretli ek normalizer-tr'de "kesme" diye okunuyorsa kökün okunuşuna bitiştirilir."""
+    kok, ek = m.groups()
+    if len(kok) == 1 and kok.isalpha():
+        return m[0] if kok in UNLU else HARF.get(_kucuk(kok), kok) + ek
+    if kok.isalpha() and not UNLU & set(kok):
+        return _harfler(kok) + ek
+    return _oku(kok) + ek if "kesme" in _oku(m[0]) else m[0]
+
+
+KURALLAR = [
+    ("([½¼¾⅓⅔])", lambda m: {"½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3"}[m[1]]),
+    (r"(?<![\w@.])(?:https?://)?((?:www\.)[\w-]+(?:\.[\w-]+)+(?:/[\w./?=&%-]*)?|[\w-]+(?:\.[\w-]+)*\.[a-z]{2,6}/[\w./?=&%-]*)",
+     _web),
+    # telefon, kart, kimlik numarası
+    (rf"(?<![\d+])(\+90|0)[ -]?\(?([2-58]\d\d)\)?[ -]?(\d{{3}})[ -]?(\d\d)[ -]?(\d\d)(?!\d){EK}", _telefon),
+    (rf"(?<!\d)0(\d{{3}}) (\d{{3}}) (\d) (\d{{3}})(?!\d){EK}", _telefon_kisa),
+    (rf"(?<![\w.,])(?<!\d )(\d{{4}}[ -]\d{{4}}[ -]\d{{4}}[ -]\d{{4}})(?![ -]?\d){EK}", _gruplu_rakam),
+    (rf"(?<![\w.,])([1-9]\d{{9,}})(?![\w]|[.,]\d){EK}", _gruplu_rakam),
+    (rf"(?i:(son (?:dört|4) (?:hanesi|hane|rakamı|rakam):? ))(\d{{4}})\b", lambda m: m[1] + _rakamlar(m[2])),
+    (r"(?<![\w.,/:-])(?<!\d )(0\d{2,})(?![\w/:-]|[.,]\d| \d)", lambda m: _rakamlar(m[1])),       # 00472
+    # adres
+    (rf"(?<=[\w)] )({'|'.join(ADRES)})\.(?=\s|,|$)", lambda m: ADRES[_kucuk(m[1])]),
+    (r"\bNo ?[:.] ?(?=\d)", "numara "),
+    (r"\bD(?:aire)? ?: ?(?=\d)", "daire "),
+    (r"\bK(?:at)? ?: ?(?=\d)", "kat "),
+    # plaka, kod
+    (rf"\b(\d\d) ([{BUYUK}]{{1,3}}) (\d{{2,4}})\b", lambda m: f"{_sayi(m[1])} {_harfler(m[2])} {_sayi(m[3])}"),
+    (rf"(?<![\w/.,°-])(\d{{1,3}})([{BUYUK}])(?![\w/-]){EK}",
+     lambda m: _ekle(f"{_sayi(m[1])} {HARF.get(_kucuk(m[2]), m[2])}", m[3])),        # 14C, 5G'ye
+    # eğik çizgi
+    (r"(?<![\w/])(0?[1-9]|[12]\d|3[01])/(0?[1-9]|1[0-2])/((?:19|20)\d\d)(?![\w/])", r"\1.\2.\3"),   # gün/ay/yıl
+    (r"(?<![\w/])7/24(?![\w/])", "yedi yirmi dört"),
+    (rf"(?<![\w/.,])(\d{{1,2}})/(\d{{1,2}})(?![\w/]|[.,]\d){EK}", _kesir),
+    (r"(?<![\w/.@:-])(\w+)/(\w+)(?![\w/@]|\.\w)", _egik_cizgi),
+    # ekler
+    (rf"(?<![\w'.,:/@-])((?=\w*[\d{BUYUK}])[\d{BUYUK}]+(?:[.,]\d+)*)'([{KUCUK}]+)", _ekli),
+    # ünlüsüz kısaltmalar okunamaz, harf harf söylenir: TK, BMW
+    (rf"(?<![\w.@/'-])([{BUYUK}]{{2,5}})(?![\w@/'-]|\.\w)",
+     lambda m: m[0] if UNLU & set(m[1]) or _kucuk(_oku(m[1])) != _kucuk(m[1]) else _harfler(m[1])),
+]
+KURALLAR = [(re.compile(desen, re.I if "mah|" in desen else 0), yeni) for desen, yeni in KURALLAR]
+GEREKLI = re.compile(rf"[\d½¼¾⅓⅔]|/|'|[{BUYUK}]{{2}}|www|\b(?:{'|'.join(ADRES)})\.", re.I)
+
+
+def hazirla(metin):
+    """Okunuşu belirsiz yazımları sözcüklere çevirir; metin asla kaybolmaz, hata olursa olduğu gibi döner."""
+    if not GEREKLI.search(metin):
+        return metin
+    yeni = metin.translate(KESME)
+    try:
+        for desen, karsilik in KURALLAR:
+            yeni = desen.sub(karsilik, yeni)
+        return yeni
+    except Exception:
+        return metin

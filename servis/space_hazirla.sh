@@ -2,7 +2,7 @@
 # Hugging Face Space klasörünü bu projeden üretir: uygulama kodu, seçilen seslerin ağırlıkları ve Docker ortamı.
 # Klasör kendi başına çalışır ve olduğu gibi bir Hugging Face Docker Space'ine yüklenebilir.
 #
-# Kullanım (Ema klasöründe):
+# Kullanım (proje klasöründe):
 #   bash servis/space_hazirla.sh                          # huggingface_space/ , sesler: Elif, Kerem, Defne
 #   bash servis/space_hazirla.sh kadin erkek kiz-cocuk ema
 #   HEDEF=~/Desktop/ema-space bash servis/space_hazirla.sh kadin
@@ -25,7 +25,7 @@ trap 'rm -rf "$GECICI"' EXIT
 
 chmod 755 "$GECICI"
 cp -R "$PROJE/servis/space_sablon/." "$GECICI/"
-cp "$PROJE"/app.py "$PROJE"/belge.py "$PROJE"/ses_dosyasi.py "$PROJE"/ses_kaydi.py "$PROJE/deneyler/akustik/ornekle.py" "$GECICI/"
+cp "$PROJE"/app.py "$PROJE"/belge.py "$PROJE"/ses_dosyasi.py "$PROJE"/ses_kaydi.py "$PROJE"/okunus.py "$PROJE/deneyler/akustik/ornekle.py" "$GECICI/"
 
 mkdir -p "$GECICI/agirliklar"
 for ses in "${SESLER[@]}"; do

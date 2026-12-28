@@ -3,7 +3,7 @@
 # seslerin ağırlıkları, belgeler). Kişisel sesler, eğitim verisi, ortamlar ve çıktılar girmez; üretimden sonra
 # bütün metin dosyaları kişisel izlere karşı taranır, bulunursa klasör yazılmaz.
 #
-# Kullanım (Ema klasöründe):
+# Kullanım (proje klasöründe):
 #   bash servis/github_hazirla.sh                      # github_repo/
 #   HEDEF=~/Desktop/meram-tts bash servis/github_hazirla.sh
 # Kaynak her zaman bu proje: değişiklikten sonra yeniden çalıştırmak yeter. Hedefteki .git klasörüne dokunulmaz.
@@ -19,7 +19,7 @@ YASAK='talip|akhan|sailer99|/Users/|ARABISTAN|02_Calisma|storybook|@gmail'
 cd "$PROJE"
 DOSYALAR=(
   README.md LICENSE NOTICE .gitignore .python-version pyproject.toml uv.lock
-  app.py api.py belge.py ses_kaydi.py ses_dosyasi.py main.py kisisel_sesler.ornek.py
+  app.py api.py belge.py ses_kaydi.py ses_dosyasi.py okunus.py test_okunus.py main.py kisisel_sesler.ornek.py
   servis/servisler.sh servis/api_servisi.sh servis/space_hazirla.sh servis/github_hazirla.sh
   servis/space_sablon/Dockerfile servis/space_sablon/README.md servis/space_sablon/.streamlit/config.toml
   servis/space_sablon/.gitattributes servis/space_sablon/.dockerignore

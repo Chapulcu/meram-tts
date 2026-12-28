@@ -23,6 +23,8 @@ import numpy as np
 import torch
 from ema_lightning import EMA
 
+import okunus
+
 KOK = Path(__file__).parent
 sys.path.insert(0, str(KOK / "deneyler/akustik"))   # Hugging Face Space'te ornekle.py zaten kökte
 import ornekle  # noqa: E402
@@ -123,6 +125,7 @@ class Sentezleyici:
 
     def parcalar(self, metin, hiz=1.0, tohum=0, ornekleme=48000, adim=None, yonlendirme=None, sicaklik=None):
         """Metnin sesi, parça hazır oldukça float32 diziler halinde (akış)."""
+        metin = okunus.hazirla(metin)
         if not self.ses.ozel:
             yield from self.motor.stream(metin, speed=hiz, seed=tohum, sample_rate=ornekleme)
             return
