@@ -8,7 +8,7 @@ dokunur, düz cümleler olduğu gibi geçer:
     kesir        3/4'ü, 7/24            dörtte üçü, yedi yirmi dört
     eğik çizgi   Bornova/İzmir          Bornova, İzmir
     ekler        1990'lı, SMS'le, D'nin bin dokuz yüz doksanlı, es em esle, denin
-    telefon      0532 123 45 67         sıfır beş yüz otuz iki, yüz yirmi üç, kırk beş, altmış yedi
+    telefon      0532 123 45 67         sıfır beşyüz otuz iki, yüz yirmi üç, kırk beş, altmış yedi
     kart, TC     4543 1234 5678 9010    dört beş dört üç, bir iki üç dört, …
     plaka, kod   35 ABC 123, TK 2412    otuz beş a be ce yüz yirmi üç, te ka iki bin …
 """
@@ -77,16 +77,21 @@ def _ekle(okunus, ek):
 
 # ---------------------------------------------------------------- kurallar
 
+def _bitisik(s):
+    """Telefonda "beş yüz otuz iki" -> "beşyüz otuz iki": art arda gelen kısa sayılarda model "yüz"ü yutuyordu."""
+    return re.sub(r"\b(\w+) yüz\b", r"\1yüz", s)
+
+
 def _telefon(m):
     on, alan, uc, a, b, ek = m.groups()
     bas = ["artı doksan"] if on.startswith("+") else []
     alan_okunus = _sayi(alan) if bas else "sıfır " + _sayi(alan)
-    return _ekle(", ".join([*bas, alan_okunus, _sayi(uc), _sayi(a), _sayi(b)]), ek)
+    return _ekle(_bitisik(", ".join([*bas, alan_okunus, _sayi(uc), _sayi(a), _sayi(b)])), ek)
 
 
 def _telefon_kisa(m):   # 0850 222 0 333
     alan, *gruplar, ek = m.groups()
-    return _ekle(", ".join(["sıfır " + _sayi(alan), *(_sayi(g) for g in gruplar)]), ek)
+    return _ekle(_bitisik(", ".join(["sıfır " + _sayi(alan), *(_sayi(g) for g in gruplar)])), ek)
 
 
 def _gruplu_rakam(m):
