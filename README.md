@@ -52,8 +52,8 @@ bağımsız bir projedir, EMA Lightning'in resmî bir sürümü değildir. Mimar
 |---|---|---|
 | Akustik model | Mimari ve başlangıç ağırlıkları (`ema.pt`) | Elif, Kerem ve Defne için ayrı ayrı ince ayar; her ses için yaklaşık 10 saat sentetik veri (`ema_*.pt`) |
 | Çözücü | Mimari ve başlangıç ağırlıkları (`decoder.pt`) | VoxCPM2'nin çözücüsü öğretmen alınarak her sese uyarlandı (`decoder_*.pt`) |
-| Örnekleyici | 4 adımlı, damıtılmış | İnce ayarlı seslerde çok adımlı Euler ve yönlendirme (CFG); `deneyler/akustik/ornekle.py` |
-| Metin hazırlığı | normalizer-tr ile sayı, tarih ve tutar okuma | Ondan önce çalışan ek kurallar: adres, telefon, kesir, plaka, kod, eğik çizgi, kesme işaretli ekler; `okunus.py` |
+| Örnekleyici | 4 adımlı, damıtılmış | İnce ayarlı seslerde çok adımlı Euler ve yönlendirme (CFG); her cümle ayrı üretilir, sayıdan sonra gelen tek harf (12/B) uzatılarak okunur; `deneyler/akustik/ornekle.py` |
+| Metin hazırlığı | normalizer-tr ile sayı, tarih ve tutar okuma | Ondan önce çalışan ek kurallar: adres, telefon, kesir, plaka, kod, SMS, eğik çizgi, kesme işaretli ekler; `okunus.py` |
 | Kullanım | Python paketi ve kendi API sunucusu | Streamlit uygulaması, belgeden seslendirme, Meram seslerini sunan ayrı bir OpenAI uyumlu API, macOS servisi, Hugging Face Space üreticisi |
 | Eğitim | Eğitim kodu depoda yok | Veri üretiminden ölçüme kadar bütün ince ayar hattı; `deneyler/` ve `sesler/` |
 
@@ -129,6 +129,10 @@ klonlanan ses** (Chatterbox). Ses modeli ve çözücü o veriyle ince ayarlanır
 yaklaşık bir gün). Eğitilen sesi uygulamada göstermek için `ses_kaydi.py`'deki listeye bir satır ya da kişisel sesler
 için `kisisel_sesler.ornek.py`'yi `kisisel_sesler.py` olarak kopyalayıp doldurmak yeter. Eğitim ortamları:
 `deneyler/requirements.txt` ve `sesler/requirements.txt`.
+
+Var olan bir sesi zorlandığı kalıplarla (kapı numarası, plaka, telefon, randevu) yeniden eğitmek için
+`sesler/ek_egitim.sh <ad>` kullanılır; cümleleri `deneyler/veri/ek_cumleler.py` üretir, eski model değişmez. Elif'te
+denendi: tek harfler iyileşti ama plaka ve sipariş numarası geriledi, bu yüzden yayımlanan Elif ilk modeldir.
 
 **Neden işe yarıyor:** EMA Lightning, VoxCPM2'nin AudioVAE'siyle aynı latent uzayında çalışıyor (64 boyut, 25 Hz;
 `deneyler/latent_uyumu.py` ile doğrulandı: latent korelasyonu 0,97). Bu sayede yayımlanmamış kodlayıcının yerine

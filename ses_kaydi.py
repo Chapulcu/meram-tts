@@ -127,7 +127,7 @@ class Sentezleyici:
         """Metnin sesi, parça hazır oldukça float32 diziler halinde (akış)."""
         metin = okunus.hazirla(metin)
         if not self.ses.ozel:
-            yield from self.motor.stream(metin, speed=hiz, seed=tohum, sample_rate=ornekleme)
+            yield from self.motor.stream(okunus.isaretsiz(metin), speed=hiz, seed=tohum, sample_rate=ornekleme)
             return
         ayar = dict(EN_IYI)
         ayar.update({k: v for k, v in (("adim", adim), ("yonlendirme", yonlendirme), ("sicaklik", sicaklik))

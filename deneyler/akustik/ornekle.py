@@ -12,6 +12,8 @@ Süreler ve zaman çizelgesi paketin kendi yolundan (Engine.plan) gelir; yalnız
     ses = s("Merhaba, nasılsınız?", adim=16, yonlendirme=2.0)    # 48 kHz numpy dizisi
 """
 
+import re
+
 import numpy as np
 import torch
 from ema_lightning import EMA
@@ -24,6 +26,77 @@ from ema_lightning.model import load_acoustic, rope
 # (cfg_dene.py) hedefle aynı: harf hatası %0,6, perde oynaklığı 3,51 yt, düzenlilik 0,684. 16 adım çok yakın,
 # iki kat hızlı; 32 adımda bile M4 Max'te 8,7 sn ses ~115 ms (76x gerçek zaman).
 EN_IYI = {"adim": 32, "yonlendirme": 2.0, "sicaklik": 0.7, "sway": -1.0}
+
+
+# okunus.py'nin uzatma işareti: tek başına okunan harfin üçe katlanmış ünlüsü ("on iki beee" -> 12/B). Eğitim verisinde
+# sayıdan sonra tek harf yok; model onu 160 ms'de geçiyor ve harf yutuluyor. Hece "bee" diye okutulur, ünsüzü ve ünlüsü
+# UZATMA katına çıkarılır. Ölçüldü: ünsüz daha çok uzarsa "be" "ve"ye kayıyor; virgülle duraklatınca tonlama düşüyor,
+# hece sönüyor. SUS harfin önüne ve ardına sessizlik koyar; kulakta kesilme gibi duyulduğu için kapalı (0).
+ISARET = re.compile(r"(?<!\w)([^\W\d_]?([aeıioöuü]))\2\2(?!\w)")
+UZATMA, SUS = {"ünsüz": 1.5, "ünlü": 2.0}, (0.0, 0.0)     # sus: harften önce, sonra (sn)
+
+
+CUMLE_SONU, CUMLE_ARASI = re.compile(r"(?<=[.!?]) "), 0.3     # sn
+
+
+def cumlelere_ayir(engine, parcalar):
+    """Paket cümleleri ~10 sn'lik gruplarda okutur; grubun ortasındaki cümlenin başı bozuluyor ("randevunuz" ->
+    "randevuz"). Her cümle ayrı parça olunca düzeliyor."""
+    cikti = []
+    for p in parcalar:
+        cumleler = CUMLE_SONU.split(p.text)
+        cikti += [engine.piece(c, p.pause if i == len(cumleler) - 1 else CUMLE_ARASI, p.seed)
+                  for i, c in enumerate(cumleler)]
+    return cikti
+
+
+def isaretleri_ayir(engine, parca):
+    """(işaretsiz parça, uzatılacak kelimelerin sıraları)"""
+    kelimeler = parca.text.split(" ")
+    uzat = [i for i, k in enumerate(kelimeler) if ISARET.search(k)]
+    if not uzat:
+        return parca, []
+    return engine.piece(" ".join(ISARET.sub(r"\1\2", k) for k in kelimeler), parca.pause, parca.seed), uzat
+
+
+def uzat_kelimeler(p, sira):
+    """Engine.plan'dan geçmiş parçada verilen kelimelerin harflerini uzatır ve kare çizelgesini yeniden kurar."""
+    kat = torch.tensor([UZATMA["ünlü" if c in "aeıioöuü" else "ünsüz"] if c.isalpha() else 1.0 for c in p.text])
+    kat[~torch.isin(p.cw.cpu(), torch.tensor(sira))] = 1.0
+    p.dur = p.dur * kat.to(p.dur.device)
+    n = torch.bincount(p.fw, minlength=int(p.cw[-1]) + 1)
+    for w in sira:
+        n[w] = max(1, round(float(p.dur[(p.cw == w).to(p.dur.device)].sum())))
+    p.fw = torch.repeat_interleave(torch.arange(n.numel()), n)
+    p.fp = ((torch.arange(p.fw.numel()) - (n.cumsum(0) - n)[p.fw]).double() / n[p.fw].double()).float()
+
+
+def en_sessiz(ses, kesim, pay=2880, pencere=480):
+    """Kelime sınırının ±60 ms çevresindeki en sessiz an; sessizlik sesin ortasına değil buraya konur."""
+    a, b = max(0, kesim - pay), min(ses.numel(), kesim + pay)
+    if b - a < pencere:
+        return kesim
+    return a + int(ses[a:b].unfold(0, pencere, 48).square().mean(-1).argmin()) * 48 + pencere // 2
+
+
+def sus_ekle(ses, p, sira, ornek_kare):
+    """Uzatılan kelimelerin önüne ve ardına SUS kadar sessizlik koyar (10 ms yumuşak geçişle). Cümlenin başına,
+    sonuna ve noktalama işaretinin ardına konmaz; orada duraklama zaten var."""
+    inis = torch.linspace(1, 0, 480)
+    kelimeler, yerler = p.text.split(" "), {}
+    for w in sira:
+        for sinir, sn in ((w, SUS[0]), (w + 1, SUS[1])):
+            if sn > 0 and 0 < sinir < len(kelimeler) and kelimeler[sinir - 1][-1:] not in ",.;:!?":
+                yerler[sinir] = max(sn, yerler.get(sinir, 0))
+    for sinir in sorted(yerler, reverse=True):
+        kesim = en_sessiz(ses, int((p.fw < sinir).sum()) * ornek_kare)
+        if not 480 <= kesim <= ses.numel() - 480:
+            continue
+        sol, sag = ses[:kesim].clone(), ses[kesim:].clone()
+        sol[-480:] *= inis
+        sag[:480] *= inis.flip(0)
+        ses = torch.cat([sol, torch.zeros(int(yerler[sinir] * 48000)), sag])
+    return ses
 
 
 def anlar(adim, sway):
@@ -86,16 +159,23 @@ class Seslendirici:
     @torch.no_grad()
     def parcalar(self, metin, adim=16, yonlendirme=1.0, yontem="euler", hiz=1.0, tohum=0, sicaklik=1.0, sway=0.0,
                  sample_rate=48000):
-        """Metni parça parça seslendirir: her parça (en çok ~10 sn'lik cümle grubu) hazır olunca verilir.
+        """Metni parça parça seslendirir: her parça (bir cümle, en çok ~10 sn) hazır olunca verilir.
         Akış için: ilk ses, metnin tamamı bitmeden çalmaya başlayabilir."""
         parcalar = self.tts._pieces(metin, hiz, tohum)
         if not parcalar:
             return
+        parcalar = cumlelere_ayir(self.tts._engine, parcalar)
+        parcalar, uzatilan = zip(*(isaretleri_ayir(self.tts._engine, p) for p in parcalar))
         self.tts._engine.plan(parcalar, hiz)
+        for p, sira in zip(parcalar, uzatilan):
+            if sira:
+                uzat_kelimeler(p, sira)
         r = Resampler(sample_rate) if sample_rate != 48000 else None  # paketin kendi süzgeci, say() ile aynı yol
         for i, p in enumerate(parcalar):
             z = latent(self.model, p, self.cihaz, adim, yonlendirme, yontem, tohum + i, sicaklik, sway)
             ses = self.cozucu(z.T[None].contiguous()).reshape(-1).float().cpu()
+            if uzatilan[i]:
+                ses = sus_ekle(ses, p, uzatilan[i], ses.numel() // p.frames)
             if p.pause:
                 ses = torch.cat([ses, torch.zeros(int(p.pause * 48000))])
             yield (r.push(ses) if r else ses).numpy()

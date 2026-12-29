@@ -31,11 +31,12 @@ def main():
     parser.add_argument("--cumleler", type=Path, default=VERI / "cumleler.tsv")
     parser.add_argument("--baslangic", type=int, default=0)
     parser.add_argument("--adet", type=int, default=11000)
+    parser.add_argument("--klasor", help="çıktı klasörünün adı (veri/<klasor>); boşsa ses adı")
     args = parser.parse_args()
 
     referans = KLASOR / "secilen" / f"{args.ses}.wav"
     istem = (KLASOR / "secilen" / f"{args.ses}.txt").read_text(encoding="utf-8").splitlines()[1]
-    cikti = VERI / args.ses
+    cikti = VERI / (args.klasor or args.ses)
     wavs = cikti / "wavs"
     wavs.mkdir(parents=True, exist_ok=True)
     with open(args.cumleler, encoding="utf-8") as f:

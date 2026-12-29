@@ -12,6 +12,7 @@ sonra harf ve kelime hata oranları hesaplanır.
 import argparse
 import csv
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from ema_lightning.frontend import Frontend
 from huggingface_hub import hf_hub_download
 
 KLASOR = Path(__file__).parent
+sys.path.insert(0, str(KLASOR.parent.parent))
 MODEL = "mlx-community/whisper-large-v3-turbo"
 HARF_DISI = re.compile(r"[^a-zçğıöşüâîû ]")
 
@@ -42,7 +44,11 @@ def main():
     parser.add_argument("--esik-cer", type=float, default=0.05, help="en fazla harf hata oranı")
     # Alt sınır düşük: kısa cümlelerde baştaki ve sondaki sessizlik hızı yapay olarak düşürüyor
     parser.add_argument("--harf-sn", type=float, nargs=2, default=(6.0, 22.0), help="kabul edilen konuşma hızı aralığı")
+    parser.add_argument("--okunus-kurallari", action="store_true",
+                        help="Whisper'ın yazımını okunus.py ile aç (12B, 0532 …); ek_cumleler.tsv için")
     args = parser.parse_args()
+    if args.okunus_kurallari:
+        import okunus as kurallar
 
     vocab = torch.load(hf_hub_download("canberkkkkkk/ema-lightning", "ema.pt"), map_location="cpu", weights_only=True)["vocab"]
     frontend = Frontend(vocab)
@@ -51,7 +57,9 @@ def main():
         return " ".join(HARF_DISI.sub(" ", frontend(metin)).split())
 
     with open(args.cumleler, encoding="utf-8") as f:
-        okunus = {s["id"]: s["okunus"] for s in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)}
+        satirlar = list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
+    okunus = {s["id"]: s["okunus"] for s in satirlar}
+    anahtar = {s["id"]: s["anahtar"] for s in satirlar if s.get("anahtar")}   # aynen duyulması gereken parça
     with open(args.veri / "uretim.tsv", encoding="utf-8") as f:
         uretilen = {s["id"]: float(s["sure_sn"]) for s in csv.DictReader(f, delimiter="\t")}
 
@@ -72,12 +80,15 @@ def main():
             sonuc = mlx_whisper.transcribe(str(args.veri / "wavs" / f"{kimlik}.wav"), path_or_hf_repo=MODEL,
                                            language="tr", temperature=0.0, condition_on_previous_text=False)
             duyulan = " ".join(sonuc["text"].split())
-            ref, hyp = sade(okunus[kimlik]), sade(duyulan)
+            acik = kurallar.isaretsiz(kurallar.hazirla(duyulan)) if args.okunus_kurallari else duyulan
+            ref, hyp = sade(okunus[kimlik]), sade(acik)
             # Harf hatası boşluksuz: "büyük babası" ile "büyükbabası" ses olarak aynı
             cer = levenshtein(ref.replace(" ", ""), hyp.replace(" ", "")) / max(len(ref.replace(" ", "")), 1)
             wer = levenshtein(ref.split(), hyp.split()) / max(len(ref.split()), 1)
             harf_sn = len(ref.replace(" ", "")) / max(sure, 1e-6)
             gecti = cer <= args.esik_cer and args.harf_sn[0] <= harf_sn <= args.harf_sn[1]
+            if kimlik in anahtar:
+                gecti = gecti and sade(anahtar[kimlik]).replace(" ", "") in hyp.replace(" ", "")
             log.write(f"{kimlik}\t{cer:.4f}\t{wer:.4f}\t{harf_sn:.1f}\t{int(gecti)}\t{duyulan}\n")
             log.flush()
 

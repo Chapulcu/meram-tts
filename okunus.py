@@ -4,10 +4,10 @@ normalizer-tr sayıları, tarihleri, tutarları ve IBAN'ı iyi okur; çözemedi�
 "12/B" -> "bir iki eğik çizgi be", "M'si" -> "me kesme se i". Buradaki kurallar yalnızca bu tür yazımlara
 dokunur, düz cümleler olduğu gibi geçer:
 
-    adres        No:12/B D:7            numara on iki be daire yedi
+    adres        No:12/B D:7            numara on iki be daire yedi ("be" uzatılır)
     kesir        3/4'ü, 7/24            dörtte üçü, yedi yirmi dört
     eğik çizgi   Bornova/İzmir          Bornova, İzmir
-    ekler        1990'lı, SMS'le, D'nin bin dokuz yüz doksanlı, se me sele, denin
+    ekler        1990'lı, SMS'le, D'nin bin dokuz yüz doksanlı, es em esle, denin
     telefon      0532 123 45 67         sıfır beş yüz otuz iki, yüz yirmi üç, kırk beş, altmış yedi
     kart, TC     4543 1234 5678 9010    dört beş dört üç, bir iki üç dört, …
     plaka, kod   35 ABC 123, TK 2412    otuz beş a be ce yüz yirmi üç, te ka iki bin …
@@ -22,6 +22,9 @@ HARF = {"a": "a", "b": "be", "c": "ce", "ç": "çe", "d": "de", "e": "e", "f": "
         "p": "pe", "r": "re", "s": "se", "ş": "şe", "t": "te", "u": "u", "ü": "ü", "v": "ve", "y": "ye", "z": "ze",
         "q": "kü", "w": "ve", "x": "iks"}
 RAKAM = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+# Sayıdan sonra tek başına kalan harf (12/B) seste yutuluyor: model onu bir hece gibi 160 ms'de geçiyor. Son ünlüsü üçe
+# katlanarak işaretlenir ("beee"); ornekle.py işareti kaldırır ve heceyi uzatır.
+ISARET = re.compile(r"(?<!\w)([^\W\d_]?([aeıioöuü]))\2\2(?!\w)")
 IYELIK = {"bir": "biri", "iki": "ikisi", "üç": "üçü", "dört": "dördü", "beş": "beşi", "altı": "altısı",
           "yedi": "yedisi", "sekiz": "sekizi", "dokuz": "dokuzu"}
 BUYUK = "A-ZÇĞİÖŞÜ"
@@ -29,6 +32,8 @@ KUCUK = "a-zçğıöşü"
 UNLU = set("AEIİOÖUÜ")
 KESME = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "´": "'", "`": "'"})
 EK = rf"(?:'([{KUCUK}]+))?"
+# Harflerinin Türkçe adıyla değil yerleşmiş okunuşuyla bilinen kısaltmalar
+YERLESIK = {"SMS": "es em es"}
 # Adres kısaltmaları yalnızca bir addan ya da sokak numarasından sonra açılır ("Atatürk Cad.", "1734 Sok.")
 ADRES = {"mah": "Mahallesi", "cad": "Caddesi", "cd": "Caddesi", "sok": "Sokak", "sk": "Sokak", "blv": "Bulvarı",
          "bulv": "Bulvarı", "apt": "Apartmanı"}
@@ -48,6 +53,12 @@ def _kucuk(s):
 def _harfler(s, k="ka"):
     """Harf harf okunuş. Kısaltma ve kodlarda K "ka" diye okunur (KDV, TK); tek harfte "ke"."""
     return " ".join(k if h == "k" else HARF.get(h, h) for h in _kucuk(s))
+
+
+def _sayi_harfi(h, ek=None):
+    """Sayının ardından gelen tek harf: 12/B -> "beee" (ISARET). Ek varsa heceye bitişir, uzatılmaz: 5G'ye -> "geye"."""
+    okunus = HARF.get(_kucuk(h), h)
+    return _ekle(okunus, ek) if ek else okunus + (okunus[-1] * 2 if okunus[-1] in "aeıioöuü" else "")
 
 
 def _rakamlar(s):
@@ -85,18 +96,22 @@ def _gruplu_rakam(m):
 
 
 def _kesir(m):
+    """3/4'ü -> dörtte üçü, 1/2'si -> yarısı ("ikide biri" ve "bir bölü ikisi" seste daha sık yutuluyor)"""
     pay, payda, ek = m.groups()
     if not 0 < int(pay) < int(payda) <= 10:
         return m[0]
     bulunma = {3: "te", 4: "te", 5: "te", 6: "da", 9: "da", 10: "da"}.get(int(payda), "de")
     okunus = f"{_oku(payda)}{bulunma} "
+    yarim = (int(pay), int(payda)) == (1, 2)
     pay = _oku(pay)
-    if ek and (e := re.fullmatch(r"s?[ıiuü](n.*)?", ek)):   # 1/2'si -> ikide biri, 1/4'ünü -> dörtte birini
-        iyelik = IYELIK[pay]
+    if ek and (e := re.fullmatch(r"s?[ıiuü](n.*)?", ek)):   # 1/2'sini -> yarısını, 1/4'ünü -> dörtte birini
+        iyelik = "yarısı" if yarim else okunus + IYELIK[pay]
         kuyruk = e[1] or ""
         for unlu in "ıiuü":     # ekin ünlüsü yazımdan değil okunuştan gelir: ünü -> ini
             kuyruk = kuyruk.replace(unlu, iyelik[-1])
-        return okunus + iyelik + kuyruk
+        for unlu in "ae":
+            kuyruk = kuyruk.replace(unlu, "a" if iyelik[-1] in "ıu" else "e")
+        return iyelik + kuyruk
     return okunus + _ekle(pay, ek)
 
 
@@ -112,7 +127,7 @@ def _egik_cizgi(m):
         if p.isdigit():
             p = _sayi(p)
         elif len(p) == 1 and p.isalpha():
-            p = HARF.get(_kucuk(p), p)
+            p = _sayi_harfi(p) if sol.isdigit() else HARF.get(_kucuk(p), p)
         parcalar.append(p)
     return (" " if sol.isdigit() else ", ").join(parcalar)
 
@@ -146,6 +161,7 @@ def _ekli(m):
 
 
 KURALLAR = [
+    (rf"\b((?i:{'|'.join(YERLESIK)}))\b{EK}", lambda m: _ekle(YERLESIK[m[1].upper()], m[2])),
     ("([½¼¾⅓⅔])", lambda m: {"½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3"}[m[1]]),
     (r"(?<![\w@.])(?:https?://)?((?:www\.)[\w-]+(?:\.[\w-]+)+(?:/[\w./?=&%-]*)?|[\w-]+(?:\.[\w-]+)*\.[a-z]{2,6}/[\w./?=&%-]*)",
      _web),
@@ -164,7 +180,7 @@ KURALLAR = [
     # plaka, kod
     (rf"\b(\d\d) ([{BUYUK}]{{1,3}}) (\d{{2,4}})\b", lambda m: f"{_sayi(m[1])} {_harfler(m[2])} {_sayi(m[3])}"),
     (rf"(?<![\w/.,°-])(\d{{1,3}})([{BUYUK}])(?![\w/-]){EK}",
-     lambda m: _ekle(f"{_sayi(m[1])} {HARF.get(_kucuk(m[2]), m[2])}", m[3])),        # 14C, 5G'ye
+     lambda m: f"{_sayi(m[1])} {_sayi_harfi(m[2], m[3])}"),        # 14C, 5G'ye
     # eğik çizgi
     (r"(?<![\w/])(0?[1-9]|[12]\d|3[01])/(0?[1-9]|1[0-2])/((?:19|20)\d\d)(?![\w/])", r"\1.\2.\3"),   # gün/ay/yıl
     (r"(?<![\w/])7/24(?![\w/])", "yedi yirmi dört"),
@@ -177,7 +193,12 @@ KURALLAR = [
      lambda m: m[0] if UNLU & set(m[1]) or _kucuk(_oku(m[1])) != _kucuk(m[1]) else _harfler(m[1])),
 ]
 KURALLAR = [(re.compile(desen, re.I if "mah|" in desen else 0), yeni) for desen, yeni in KURALLAR]
-GEREKLI = re.compile(rf"[\d½¼¾⅓⅔]|/|'|[{BUYUK}]{{2}}|www|\b(?:{'|'.join(ADRES)})\.", re.I)
+GEREKLI = re.compile(rf"[\d½¼¾⅓⅔]|/|'|\b(?:{'|'.join(YERLESIK)})\b|[{BUYUK}]{{2}}|www|\b(?:{'|'.join(ADRES)})\.", re.I)
+
+
+def isaretsiz(metin):
+    """Uzatma işaretini kaldırır: "beee" -> "be"; işareti bilmeyen motorlar (EMA'nın kendi sesi) için."""
+    return ISARET.sub(r"\1", metin)
 
 
 def hazirla(metin):

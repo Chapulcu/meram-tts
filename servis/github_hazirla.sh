@@ -25,7 +25,7 @@ DOSYALAR=(
   servis/space_sablon/.gitattributes servis/space_sablon/.dockerignore
   deneyler/requirements.txt deneyler/latent_uyumu.py deneyler/cozucu_uyarla.py deneyler/okuma_metni.txt
   deneyler/akustik/*.py deneyler/akustik/*.sh deneyler/veri/*.py deneyler/veri/*.sh
-  sesler/requirements.txt sesler/*.py sesler/ses_hatti.sh sesler/dinleme_listesi.md
+  sesler/requirements.txt sesler/*.py sesler/ses_hatti.sh sesler/ek_egitim.sh sesler/dinleme_listesi.md
 )
 for s in "${SESLER[@]}"; do
   DOSYALAR+=("deneyler/akustik/agirliklar/ema_$s.pt" "deneyler/agirliklar/decoder_$s.pt"

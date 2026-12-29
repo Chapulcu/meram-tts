@@ -32,7 +32,7 @@ from ema_lightning.frontend import Frontend
 from huggingface_hub import hf_hub_download
 from scipy.signal import resample_poly
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path[:0] = [str(Path(__file__).parent.parent), str(Path(__file__).parent.parent.parent)]
 from latent_uyumu import voxcpm_vae, wav_oku  # noqa: E402
 
 KOK = Path(__file__).parent.parent
@@ -59,7 +59,18 @@ def harfler(s):
     return "".join(c for c in s if c.isalpha())
 
 
-def kelime_baslangiclari(sonuc, frontend, kelimeler):
+def kuralla_ac(kelime):
+    """Whisper'ın tek kelimesi: "12B," -> on iki be, "B" -> be, "0532" -> sıfır beş yüz otuz iki"""
+    import okunus
+    k = kelime.strip(" .,;:!?-")
+    if len(k) == 1 and k.isalpha():
+        return okunus.HARF.get(okunus._kucuk(k), k)
+    if len(k) == 4 and k.isdigit() and k[0] == "0" and k[1] != "0":
+        return okunus._sayi(k)
+    return okunus.isaretsiz(okunus.hazirla(k))
+
+
+def kelime_baslangiclari(sonuc, frontend, kelimeler, ac=str):
     """Cümlenin her kelimesinin seste başladığı an (sn); eşleşme zayıfsa None.
 
     Whisper kelimeleri farklı bölebilir ("sürgünüyle" / "sürgünü ile") ya da rakam yazabilir ("54").
@@ -69,7 +80,7 @@ def kelime_baslangiclari(sonuc, frontend, kelimeler):
     duyulan, zaman = [], []
     for segment in sonuc["segments"]:
         for w in segment.get("words", []):
-            h = harfler(frontend(w["word"]))  # "54" -> "ellidört"
+            h = harfler(frontend(ac(w["word"])))  # "54" -> "ellidört"
             for k in range(len(h)):
                 zaman.append(w["start"] + (w["end"] - w["start"]) * k / len(h))
             duyulan.append(h)
@@ -95,6 +106,7 @@ def main():
     parser.add_argument("--cumleler", type=Path, default=KOK / "veri/cumleler.tsv")
     parser.add_argument("--cikti", type=Path, default=Path(__file__).parent / "veri")
     parser.add_argument("--adet", type=int, default=None, help="en çok kaç cümle (deneme için)")
+    parser.add_argument("--okunus-kurallari", action="store_true", help="Whisper kelimelerini okunus.py ile aç")
     args = parser.parse_args()
     args.cikti.mkdir(parents=True, exist_ok=True)
 
@@ -127,7 +139,7 @@ def main():
         else:
             sonuc = mlx_whisper.transcribe(x16, path_or_hf_repo=WHISPER, language="tr", temperature=0.0,
                                            condition_on_previous_text=False, word_timestamps=True)
-            baslangic = kelime_baslangiclari(sonuc, frontend, kelimeler)
+            baslangic = kelime_baslangiclari(sonuc, frontend, kelimeler, kuralla_ac if args.okunus_kurallari else str)
             if baslangic is None:
                 durum = "eslesme_zayif"
             else:
