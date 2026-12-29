@@ -12,7 +12,7 @@ short_description: Türkçe metin ve belgelerden hızlı seslendirme
 
 # Meram
 
-**Türkçe seslendirme** · kaynak kod: https://github.com/Chapulcu/meram-tts
+**Türkçe seslendirme** · kaynak kod: https://github.com/talipakhan/meram-tts
 
 Türkçe metni ve belgeleri sese çeviren bir uygulama. Altında [EMA Lightning](https://huggingface.co/canberkkkkkk/ema-lightning)
 var: 8,6 milyon parametrelik, işlemcide bile gerçek zamandan hızlı çalışan bir Türkçe konuşma modeli. Sayılar, tarihler,

@@ -15,6 +15,8 @@ HEDEF=${HEDEF:-$PROJE/github_repo}
 SESLER=(kadin erkek kiz_cocuk)
 # Kişisel iz sayılan kalıplar: bulunursa üretim durur
 YASAK='talip|akhan|sailer99|/Users/|ARABISTAN|02_Calisma|storybook|@gmail'
+# Tek izinli iz: deponun kendi adresi (GitHub kullanıcı adı)
+IZINLI='github.com/talipakhan/meram-tts'
 
 cd "$PROJE"
 DOSYALAR=(
@@ -38,7 +40,7 @@ chmod 755 "$GECICI"
 rsync -a --relative "${DOSYALAR[@]}" "$GECICI/"
 
 # Güvenlik taraması: kişisel iz ya da gizli bilgi taşıyan dosya varsa dur (bu betiğin kendi kalıp satırı hariç)
-if izler=$(grep -rIniE "$YASAK" "$GECICI" | grep -v "YASAK=" ); then
+if izler=$(grep -rIniE "$YASAK" "$GECICI" | grep -v "YASAK=" | sed "s|$IZINLI||g" | grep -iE "$YASAK" ); then
   echo "DURDU: yayımlanacak dosyalarda kişisel iz bulundu:" >&2
   echo "$izler" | sed "s|$GECICI/||" | cut -c1-160 >&2
   exit 1
