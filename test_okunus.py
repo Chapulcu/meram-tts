@@ -4,14 +4,15 @@ import unittest
 import okunus
 
 BEKLENEN = {
-    "No:12/B D:7 Kat: 3.": "numara on iki beee daire yedi kat üç.",
+    "No:12/B D:7 Kat: 3.": "numara oniki beee daire yedi kat üç.",
     "Bornova/İzmir": "Bornova, İzmir",
     "ve/veya": "ve veya",
     "90 km/sa": "doksan kilometre saat",
     "Tarifin 1/2'si un, 3/4'ü su.": "Tarifin yarısı un, dörtte üçü su.",
     "1/4'ünü verdim": "dörtte birini verdim",
     "1/2'sini, 1/2'sinden, 1/4'ünden, 2/3'ü": "yarısını, yarısından, dörtte birinden, üçte ikisi",
-    "14C, 8/A, 3/F": "on dört ceee, sekiz aaa, üç feee",
+    "14C, 8/A, 3/F": "ondört ceee, sekiz aaa, üç feee",
+    "12/B'de": "on iki bede",
     "½'si peşin": "yarısı peşin",
     "7/24 açığız": "yedi yirmi dört açığız",
     "12/03/2026": "on iki Mart iki bin yirmi altı",
@@ -21,8 +22,8 @@ BEKLENEN = {
     "SMS'le, 5G'ye": "es em esle, beş geye",
     "SMS geldi, sms'i sil": "es em es geldi, es em esi sil",
     "D:14'teyim": "daire on dörtteyim",
-    "0212 100 14 26": "sıfır ikiyüz on iki, yüz, on dört, yirmi altı",
-    "0532 123 45 67": "sıfır beşyüz otuz iki, yüz yirmi üç, kırk beş, altmış yedi",
+    "0212 100 14 26": "sıfır ikiyüzon iki, yüz, on dört yirmi altı",
+    "0532 123 45 67": "sıfır beşyüzotuz iki, yüzyirmi üç, kırk beş, altmış yedi",
     "4543 1234 5678 9010": "dört beş dört üç, bir iki üç dört, beş altı yedi sekiz, dokuz sıfır bir sıfır",
     "35 ABC 123": "otuz beş a be ce yüz yirmi üç",
     "Sipariş no 00472.": "Sipariş no sıfır sıfır dört yedi iki.",

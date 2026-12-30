@@ -12,12 +12,14 @@ Süreler ve zaman çizelgesi paketin kendi yolundan (Engine.plan) gelir; yalnız
     ses = s("Merhaba, nasılsınız?", adim=16, yonlendirme=2.0)    # 48 kHz numpy dizisi
 """
 
+import random
 import re
 
 import numpy as np
 import torch
 from ema_lightning import EMA
 from ema_lightning.audio import Resampler
+from ema_lightning.chunker import SENTENCE_PAUSE
 from ema_lightning.decoder import load_decoder
 from ema_lightning.frontend import Frontend
 from ema_lightning.model import load_acoustic, rope
@@ -25,7 +27,8 @@ from ema_lightning.model import load_acoustic, rope
 # Streamlit uygulamasının da kullandığı en iyi ayar. İlk ince ayarlı sesle (8,5 saat veri) 50 doğrulama cümlesinde
 # (cfg_dene.py) hedefle aynı: harf hatası %0,6, perde oynaklığı 3,51 yt, düzenlilik 0,684. 16 adım çok yakın,
 # iki kat hızlı; 32 adımda bile M4 Max'te 8,7 sn ses ~115 ms (76x gerçek zaman).
-EN_IYI = {"adim": 32, "yonlendirme": 2.0, "sicaklik": 0.7, "sway": -1.0}
+# Sıcaklık 0,7 -> 1,0 ve yönlendirme 2 -> 3: kısa hecelerin yutulması azaldı (deneyler/sinav, dört seste telefon).
+EN_IYI = {"adim": 32, "yonlendirme": 3.0, "sicaklik": 1.0, "sway": -1.0}
 
 
 # okunus.py'nin uzatma işareti: tek başına okunan harfin üçe katlanmış ünlüsü ("on iki beee" -> 12/B). Eğitim verisinde
@@ -36,7 +39,11 @@ ISARET = re.compile(r"(?<!\w)([^\W\d_]?([aeıioöuü]))\2\2(?!\w)")
 UZATMA, SUS = {"ünsüz": 1.5, "ünlü": 2.0}, (0.0, 0.0)     # sus: harften önce, sonra (sn)
 
 
-CUMLE_SONU, CUMLE_ARASI = re.compile(r"(?<=[.!?]) "), 0.3     # sn
+# Cümle arasında duyulan sessizlik (sn): cümlenin harf sayısıyla uzar, tohumla biraz oynar. Sabit 0,3 sn eklemek,
+# parçanın kendi baş ve son sessizliğiyle hep 0,5-0,6 sn ediyordu; model cümleleri birlikte okurken ~0,4 bırakıyor.
+CUMLE_SONU = re.compile(r"(?<=[.!?]) ")
+ARA_KISA, ARA_UZUN, ARA_HARF, ARA_OYNAMA = 0.32, 0.46, 120, 0.12
+PARCA_BASI = 0.10     # üretilen parçanın başındaki ortalama sessizlik (sn)
 
 
 def cumlelere_ayir(engine, parcalar):
@@ -45,9 +52,21 @@ def cumlelere_ayir(engine, parcalar):
     cikti = []
     for p in parcalar:
         cumleler = CUMLE_SONU.split(p.text)
-        cikti += [engine.piece(c, p.pause if i == len(cumleler) - 1 else CUMLE_ARASI, p.seed)
+        cikti += [engine.piece(c, p.pause if i == len(cumleler) - 1 else SENTENCE_PAUSE, p.seed)
                   for i, c in enumerate(cumleler)]
     return cikti
+
+
+def ara(p, ses, hiz, tohum):
+    """Parçadan sonra eklenecek sessizlik (sn). Cümle sonunda, parçanın kendi son sessizliği hedeften düşülür."""
+    if p.pause != SENTENCE_PAUSE:
+        return p.pause     # metnin sonu (0) ya da uzun cümlenin ortasından bölünmesi
+    hedef = ARA_KISA + (ARA_UZUN - ARA_KISA) * min(1.0, sum(c.isalpha() for c in p.text) / ARA_HARF)
+    hedef *= 1 + ARA_OYNAMA * (2 * random.Random(tohum).random() - 1)
+    e = ses[:ses.numel() // 480 * 480].reshape(-1, 480).square().mean(-1).sqrt()
+    dolu = (e > torch.quantile(e, 0.95) * 10 ** (-35 / 20)).nonzero()
+    son = (e.numel() - 1 - int(dolu[-1])) * 0.01 if dolu.numel() else 0.0
+    return max(0.0, hedef / hiz - son - PARCA_BASI)
 
 
 def isaretleri_ayir(engine, parca):
@@ -96,6 +115,43 @@ def sus_ekle(ses, p, sira, ornek_kare):
         sol[-480:] *= inis
         sag[:480] *= inis.flip(0)
         ses = torch.cat([sol, torch.zeros(int(yerler[sinir] * 48000)), sag])
+    return ses
+
+
+SAYI = re.compile(r"(?:(?:sıfır|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz)+)"
+                  r"(?:['’]?\w{0,4})?[,.]?")
+BOSLUK = {"sayı": 0.12, "düz": 0.10}     # cümle içinde izin verilen en uzun sessizlik (sn): sayılar arası, noktalamasız
+
+
+def bosluk_kirp(ses, p):
+    """Numara okunurken araya giren kesilmeyi giderir: iki sayı sözcüğünün arasındaki ("…otuz iki, yüzyirmi üç…") ve
+    noktalama olmayan yerdeki uzun sessizlikler BOSLUK kadar kısalır. Sözcüklere ve öbür virgüllere dokunmaz."""
+    kelimeler, ornek_kare = p.text.split(" "), ses.numel() // p.frames
+    if not any(SAYI.fullmatch(k) for k in kelimeler):
+        return ses
+    e = ses[:ses.numel() // 240 * 240].reshape(-1, 240).square().mean(-1).sqrt()
+    sessiz = (e < torch.quantile(e, 0.95) * 10 ** (-35 / 20)).tolist()
+    sinir = [int((p.fw < w).sum()) * ornek_kare for w in range(1, len(kelimeler))]
+    dolu = [i for i, x in enumerate(sessiz) if not x]
+    kesilecek, i = [], dolu[0] if dolu else 0
+    while dolu and i <= dolu[-1]:
+        j = i
+        while sessiz[j]:
+            j += 1
+        a, b = i * 240, j * 240
+        if b - a > 0.10 * 48000 and sinir:
+            w = min(range(len(sinir)), key=lambda k: max(a - sinir[k], sinir[k] - b, 0))     # sessizliğin sözcük sınırı
+            sol, sag = kelimeler[w], kelimeler[w + 1]
+            if max(a - sinir[w], sinir[w] - b, 0) < 0.12 * 48000:
+                tur = "sayı" if SAYI.fullmatch(sol) and SAYI.fullmatch(sag) else "düz" if sol[-1:] not in ",.;:!?" else None
+                if tur and (fazla := b - a - int(BOSLUK[tur] * 48000)) > 0:
+                    orta = (a + b) // 2
+                    kesilecek.append((orta - fazla // 2, orta - fazla // 2 + fazla))
+        i = max(j, i + 1)
+    for a, b in reversed(kesilecek):     # sessizliğin ortası çıkar, uçlar 5 ms'de birbirine geçer
+        n = min(240, a, ses.numel() - b)
+        inis = torch.linspace(1, 0, n)
+        ses = torch.cat([ses[:a - n], ses[a - n:a] * inis + ses[b - n:b] * inis.flip(0), ses[b:]])
     return ses
 
 
@@ -176,8 +232,9 @@ class Seslendirici:
             ses = self.cozucu(z.T[None].contiguous()).reshape(-1).float().cpu()
             if uzatilan[i]:
                 ses = sus_ekle(ses, p, uzatilan[i], ses.numel() // p.frames)
-            if p.pause:
-                ses = torch.cat([ses, torch.zeros(int(p.pause * 48000))])
+            ses = bosluk_kirp(ses, p)
+            if (sn := ara(p, ses, hiz, tohum + i)) > 0:
+                ses = torch.cat([ses, torch.zeros(int(sn * 48000))])
             yield (r.push(ses) if r else ses).numpy()
         if r and (kuyruk := r.flush()) is not None and kuyruk.numel():
             yield kuyruk.numpy()

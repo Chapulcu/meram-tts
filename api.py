@@ -152,8 +152,8 @@ class SeslendirIstek(BaseModel):
     ornekleme: Literal[48000, 24000, 16000, 8000] = Field(48000, description="Örnekleme hızı (Hz); telefon için 8000")
     bicim: Bicim = Field("wav", description="Ses dosyası biçimi; pcm: başlıksız 16 bit tek kanal")
     adim: Literal[4, 8, 16, 32] | None = Field(None, description="Yalnızca ince ayarlı sesler: örnekleme adımı (varsayılan 32)")
-    yonlendirme: float | None = Field(None, ge=1.0, le=4.0, description="Yalnızca ince ayarlı sesler: metne bağlılık (varsayılan 2)")
-    sicaklik: float | None = Field(None, ge=0.3, le=1.2, description="Yalnızca ince ayarlı sesler: başlangıç gürültüsü (varsayılan 0,7)")
+    yonlendirme: float | None = Field(None, ge=1.0, le=4.0, description="Yalnızca ince ayarlı sesler: metne bağlılık (varsayılan 3)")
+    sicaklik: float | None = Field(None, ge=0.3, le=1.2, description="Yalnızca ince ayarlı sesler: başlangıç gürültüsü (varsayılan 1)")
 
 
 @app.get("/", include_in_schema=False)

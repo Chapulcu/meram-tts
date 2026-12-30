@@ -126,15 +126,16 @@ with st.expander("Ayarlar"):
                               help="Telefon santrali için 8 kHz, diğer her şey için 48 kHz.")
     seed = sag.number_input("Seed", min_value=0, value=None, step=1, placeholder="Rastgele",
                             help="Aynı seed, aynı metin için her seferinde aynı sesi verir.")
-    adim, yonlendirme, sicaklik = EN_IYI["adim"], EN_IYI["yonlendirme"], EN_IYI["sicaklik"]
+    ayar = {**EN_IYI, **secilen.ayar}
+    adim, yonlendirme, sicaklik = ayar["adim"], ayar["yonlendirme"], ayar["sicaklik"]
     if ozel_ses:
         st.markdown("**Örnekleyici** · yalnızca ince ayarlı sesler için")
         a, b, c = st.columns(3)
-        adim = a.select_slider("Adım", [4, 8, 16, 32], value=EN_IYI["adim"],
+        adim = a.select_slider("Adım", [4, 8, 16, 32], value=ayar["adim"],
                                help="Fazlası biraz daha temiz ama daha yavaş. 32 ölçümde en iyisi; 16 çok yakın ve iki kat hızlı.")
-        yonlendirme = b.slider("Yönlendirme", 1.0, 3.0, EN_IYI["yonlendirme"], 0.25,
-                               help="Metne bağlılık. 1: kapalı (anlaşılırlık düşer), 2: önerilen.")
-        sicaklik = c.slider("Sıcaklık", 0.5, 1.0, EN_IYI["sicaklik"], 0.05,
+        yonlendirme = b.slider("Yönlendirme", 1.0, 4.0, ayar["yonlendirme"], 0.25,
+                               help="Metne bağlılık. 1: kapalı (anlaşılırlık düşer). Önerilen değer sese göre seçili gelir.")
+        sicaklik = c.slider("Sıcaklık", 0.5, 1.2, ayar["sicaklik"], 0.05,
                             help="Başlangıç gürültüsü. Düşükse daha düzgün ama daha tekdüze.")
 
 sekme_metin, sekme_belge = st.tabs(["Metin", "Belgeden seslendir"])

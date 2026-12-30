@@ -52,7 +52,7 @@ bağımsız bir projedir, EMA Lightning'in resmî bir sürümü değildir. Mimar
 |---|---|---|
 | Akustik model | Mimari ve başlangıç ağırlıkları (`ema.pt`) | Elif, Kerem ve Defne için ayrı ayrı ince ayar; her ses için yaklaşık 10 saat sentetik veri (`ema_*.pt`) |
 | Çözücü | Mimari ve başlangıç ağırlıkları (`decoder.pt`) | VoxCPM2'nin çözücüsü öğretmen alınarak her sese uyarlandı (`decoder_*.pt`) |
-| Örnekleyici | 4 adımlı, damıtılmış | İnce ayarlı seslerde çok adımlı Euler ve yönlendirme (CFG); her cümle ayrı üretilir, sayıdan sonra gelen tek harf (12/B) uzatılarak okunur; `deneyler/akustik/ornekle.py` |
+| Örnekleyici | 4 adımlı, damıtılmış | İnce ayarlı seslerde çok adımlı Euler ve yönlendirme (CFG); her cümle ayrı üretilir, cümle araları uzunluğa göre değişir, numara içindeki uzun boşluklar kısaltılır, sayıdan sonra gelen tek harf (12/B) uzatılarak okunur; ayarlar sese göre seçilebilir; `deneyler/akustik/ornekle.py`, `ses_kaydi.py` |
 | Metin hazırlığı | normalizer-tr ile sayı, tarih ve tutar okuma | Ondan önce çalışan ek kurallar: adres, telefon, kesir, plaka, kod, SMS, eğik çizgi, kesme işaretli ekler; `okunus.py` |
 | Kullanım | Python paketi ve kendi API sunucusu | Streamlit uygulaması, belgeden seslendirme, Meram seslerini sunan ayrı bir OpenAI uyumlu API, macOS servisi, Hugging Face Space üreticisi |
 | Eğitim | Eğitim kodu depoda yok | Veri üretiminden ölçüme kadar bütün ince ayar hattı; `deneyler/` ve `sesler/` |

@@ -16,7 +16,7 @@ import os
 import random
 import sys
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -46,6 +46,7 @@ class Ses:
     akustik: Path | None = None         # None: paketin kendi EMA sesi
     cozucu: Path | None = None
     aciklama: str = ""
+    ayar: dict = field(default_factory=dict, hash=False)     # bu sese özel örnekleyici ayarı; EN_IYI'nin üstüne yazar
 
     @property
     def ozel(self):
@@ -56,10 +57,10 @@ class Ses:
         return not self.ozel or (self.akustik.exists() and self.cozucu.exists())
 
 
-def _ince_ayarli(kimlik, ad, aciklama, dosya_adi=None, akustik_adi=None):
+def _ince_ayarli(kimlik, ad, aciklama, dosya_adi=None, akustik_adi=None, ayar=None):
     dosya_adi = dosya_adi or kimlik
     return Ses(kimlik, ad, AGIRLIK / f"ema_{akustik_adi or dosya_adi}.pt", COZUCULER / f"decoder_{dosya_adi}.pt",
-               aciklama)
+               aciklama, ayar or {})
 
 
 try:  # bu bilgisayara özel (kişisel) sesler; Hugging Face Space'e kopyalanmaz
@@ -77,7 +78,9 @@ def _kisisel(satirlar):
 SESLER = [
     *(_kisisel(kisisel_sesler.ONDE) if kisisel_sesler else []),
     _ince_ayarli("kadin", "Elif", "Kadın sesi · otuzlu yaşlarda, sıcak ve sakin bir anlatıcı"),
-    _ince_ayarli("erkek", "Kerem", "Erkek sesi · otuzlu yaşlarda, tok ve güven veren bir bariton"),
+    # Kör dinlemede Kerem'in 0,7 sıcaklığı 1,0'a tercih edildi; yönlendirme 3 numaralarda yutmayı azaltıyor
+    _ince_ayarli("erkek", "Kerem", "Erkek sesi · otuzlu yaşlarda, tok ve güven veren bir bariton",
+                 ayar={"sicaklik": 0.7}),
     _ince_ayarli("kiz-cocuk", "Defne", "Kız çocuk sesi · sekiz yaşında, neşeli ve tatlı", dosya_adi="kiz_cocuk"),
     Ses("ema", "EMA (orijinal)", aciklama="EMA Lightning'in kendi sesi"),
     *(_kisisel(kisisel_sesler.SONDA) if kisisel_sesler else []),
@@ -118,7 +121,7 @@ class Sentezleyici:
         self.kilit = threading.Lock()
         if ses.ozel:
             self.motor = Seslendirici(ses.akustik, ses.cozucu, cihaz)
-            self.motor("Isınma.", **EN_IYI)
+            self.motor("Isınma.", **{**EN_IYI, **ses.ayar})
         else:
             self.motor = EMA(device=cihaz)
             self.motor.say("Isınma.")  # ilk üretim GPU'yu ısıtır; ilk istek beklemesin
@@ -129,7 +132,7 @@ class Sentezleyici:
         if not self.ses.ozel:
             yield from self.motor.stream(okunus.isaretsiz(metin), speed=hiz, seed=tohum, sample_rate=ornekleme)
             return
-        ayar = dict(EN_IYI)
+        ayar = {**EN_IYI, **self.ses.ayar}
         ayar.update({k: v for k, v in (("adim", adim), ("yonlendirme", yonlendirme), ("sicaklik", sicaklik))
                      if v is not None})
         with self.kilit:  # üretici erken bırakılırsa (istemci koptu) kilit de bırakılır

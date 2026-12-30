@@ -4,11 +4,11 @@ normalizer-tr sayıları, tarihleri, tutarları ve IBAN'ı iyi okur; çözemedi�
 "12/B" -> "bir iki eğik çizgi be", "M'si" -> "me kesme se i". Buradaki kurallar yalnızca bu tür yazımlara
 dokunur, düz cümleler olduğu gibi geçer:
 
-    adres        No:12/B D:7            numara on iki be daire yedi ("be" uzatılır)
+    adres        No:12/B D:7            numara oniki be daire yedi ("be" uzatılır)
     kesir        3/4'ü, 7/24            dörtte üçü, yedi yirmi dört
     eğik çizgi   Bornova/İzmir          Bornova, İzmir
     ekler        1990'lı, SMS'le, D'nin bin dokuz yüz doksanlı, es em esle, denin
-    telefon      0532 123 45 67         sıfır beşyüz otuz iki, yüz yirmi üç, kırk beş, altmış yedi
+    telefon      0532 123 45 67         sıfır beşyüzotuz iki, yüzyirmi üç, kırk beş, altmış yedi
     kart, TC     4543 1234 5678 9010    dört beş dört üç, bir iki üç dört, …
     plaka, kod   35 ABC 123, TK 2412    otuz beş a be ce yüz yirmi üç, te ka iki bin …
 """
@@ -22,6 +22,7 @@ HARF = {"a": "a", "b": "be", "c": "ce", "ç": "çe", "d": "de", "e": "e", "f": "
         "p": "pe", "r": "re", "s": "se", "ş": "şe", "t": "te", "u": "u", "ü": "ü", "v": "ve", "y": "ye", "z": "ze",
         "q": "kü", "w": "ve", "x": "iks"}
 RAKAM = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+ONLAR = "on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan"
 # Sayıdan sonra tek başına kalan harf (12/B) seste yutuluyor: model onu bir hece gibi 160 ms'de geçiyor. Son ünlüsü üçe
 # katlanarak işaretlenir ("beee"); ornekle.py işareti kaldırır ve heceyi uzatır.
 ISARET = re.compile(r"(?<!\w)([^\W\d_]?([aeıioöuü]))\2\2(?!\w)")
@@ -33,7 +34,7 @@ UNLU = set("AEIİOÖUÜ")
 KESME = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "´": "'", "`": "'"})
 EK = rf"(?:'([{KUCUK}]+))?"
 # Harflerinin Türkçe adıyla değil yerleşmiş okunuşuyla bilinen kısaltmalar
-YERLESIK = {"SMS": "es em es"}
+YERLESIK = {"SMS": "es em es", "TBMM": "tebe meme"}     # "te be me me" yazılınca baştaki "te" yutuluyor
 # Adres kısaltmaları yalnızca bir addan ya da sokak numarasından sonra açılır ("Atatürk Cad.", "1734 Sok.")
 ADRES = {"mah": "Mahallesi", "cad": "Caddesi", "cd": "Caddesi", "sok": "Sokak", "sk": "Sokak", "blv": "Bulvarı",
          "bulv": "Bulvarı", "apt": "Apartmanı"}
@@ -78,8 +79,16 @@ def _ekle(okunus, ek):
 # ---------------------------------------------------------------- kurallar
 
 def _bitisik(s):
-    """Telefonda "beş yüz otuz iki" -> "beşyüz otuz iki": art arda gelen kısa sayılarda model "yüz"ü yutuyordu."""
-    return re.sub(r"\b(\w+) yüz\b", r"\1yüz", s)
+    """Telefonda "beş yüz otuz iki" -> "beşyüzotuz iki": art arda gelen kısa sayılarda model bir sözcüğü yutuyordu."""
+    s = re.sub(r"\b(\w+) yüz\b", r"\1yüz", s)
+    s = re.sub(rf"\b(\w*yüz) ({ONLAR})\b", r"\1\2", s)
+    return re.sub(rf"\b(on (?:{'|'.join(RAKAM[1:])})),", r"\1", s)     # "on dört, yirmi altı": virgülden önceki "dört" yutuluyordu
+
+
+def _harf_onu(s):
+    """12/B: "on iki beee" -> "oniki beee": ayrı yazılınca model "iki"yi yineliyor ("on iki iki be")."""
+    s = re.sub(r"(?<!\w)([^\W\d_]?([aeıioöuü]))\2\2'(?=\w)", r"\1", s)     # 12/B'de -> on iki bede (uzatılmaz)
+    return re.sub(rf"\b({ONLAR}) ({'|'.join(RAKAM[1:])}) (?=[^\W\d_]?([aeıioöuü])\3\3(?!\w))", r"\1\2 ", s)
 
 
 def _telefon(m):
@@ -214,6 +223,6 @@ def hazirla(metin):
     try:
         for desen, karsilik in KURALLAR:
             yeni = desen.sub(karsilik, yeni)
-        return yeni
+        return _harf_onu(yeni)
     except Exception:
         return metin
