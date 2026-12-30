@@ -21,7 +21,7 @@ IZINLI='github.com/talipakhan/meram-tts'
 cd "$PROJE"
 DOSYALAR=(
   README.md LICENSE NOTICE .gitignore .python-version pyproject.toml uv.lock
-  app.py api.py belge.py ses_kaydi.py ses_dosyasi.py okunus.py test_okunus.py main.py kisisel_sesler.ornek.py
+  app.py api.py belge.py ses_kaydi.py ses_dosyasi.py okunus.py test_okunus.py duygu.py main.py kisisel_sesler.ornek.py
   servis/servisler.sh servis/api_servisi.sh servis/space_hazirla.sh servis/github_hazirla.sh
   servis/space_sablon/Dockerfile servis/space_sablon/README.md servis/space_sablon/.streamlit/config.toml
   servis/space_sablon/.gitattributes servis/space_sablon/.dockerignore
@@ -31,7 +31,7 @@ DOSYALAR=(
 )
 for s in "${SESLER[@]}"; do
   DOSYALAR+=("deneyler/akustik/agirliklar/ema_$s.pt" "deneyler/agirliklar/decoder_$s.pt"
-             "sesler/secilen/$s.txt" "sesler/secilen/$s.wav")
+             "sesler/secilen/$s.txt" "sesler/secilen/$s.wav" "sesler/duygu/${s//_/-}"/*.wav)
 done
 
 GECICI=$(mktemp -d)

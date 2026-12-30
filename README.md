@@ -53,7 +53,8 @@ bağımsız bir projedir, EMA Lightning'in resmî bir sürümü değildir. Mimar
 | Akustik model | Mimari ve başlangıç ağırlıkları (`ema.pt`) | Elif, Kerem ve Defne için ayrı ayrı ince ayar; her ses için yaklaşık 10 saat sentetik veri (`ema_*.pt`) |
 | Çözücü | Mimari ve başlangıç ağırlıkları (`decoder.pt`) | VoxCPM2'nin çözücüsü öğretmen alınarak her sese uyarlandı (`decoder_*.pt`) |
 | Örnekleyici | 4 adımlı, damıtılmış | İnce ayarlı seslerde çok adımlı Euler ve yönlendirme (CFG); her cümle ayrı üretilir, cümle araları uzunluğa göre değişir, numara içindeki uzun boşluklar kısaltılır, sayıdan sonra gelen tek harf (12/B) uzatılarak okunur; ayarlar sese göre seçilebilir; `deneyler/akustik/ornekle.py`, `ses_kaydi.py` |
-| Metin hazırlığı | normalizer-tr ile sayı, tarih ve tutar okuma | Ondan önce çalışan ek kurallar: adres, telefon, kesir, plaka, kod, SMS, eğik çizgi, kesme işaretli ekler; `okunus.py` |
+| Metin hazırlığı | normalizer-tr ile sayı, tarih ve tutar okuma | Ondan önce çalışan ek kurallar: adres, telefon, kesir, plaka, kod, SMS, eğik çizgi, ekler (1990'lı, 15inde), sıra sayıları (5. kat, 21. yüzyıl), Roma rakamları, blok harfleri, kayıt numaraları; `okunus.py` |
+| Gülme ve ünlemler | Yok | `[gülme]`, `[iç çekme]` gibi etiketlerin yerine aynı sesin hazır kaydı girer (VoxCPM2 ile üretildi, model kendisi gülmez); `duygu.py`, `sesler/duygu/` |
 | Kullanım | Python paketi ve kendi API sunucusu | Streamlit uygulaması, belgeden seslendirme, Meram seslerini sunan ayrı bir OpenAI uyumlu API, macOS servisi, Hugging Face Space üreticisi |
 | Eğitim | Eğitim kodu depoda yok | Veri üretiminden ölçüme kadar bütün ince ayar hattı; `deneyler/` ve `sesler/` |
 
@@ -63,6 +64,8 @@ bağımsız bir projedir, EMA Lightning'in resmî bir sürümü değildir. Mimar
 ## Uygulama
 
 - **Metin:** yaz, sesi seç, dinle ya da WAV olarak indir.
+- **Etiketler (deneme):** metne `[gülme]`, `[iç çekme]`, `[şaşırma]`, `[düşünme]`, `[hoşnutsuzluk]` ya da `[susturma]`
+  yazılan yerde hazır ses çalar. Uygulamada çalışır; API etiketleri tanımaz.
 - **Belgeden seslendir:** PDF (metin katmanı olanlar), EPUB, DOCX, DOC, ODT, RTF, HTML, TXT ve Markdown.
   Bölüm aralığı seçilir, çıkarılan metin seslendirmeden önce düzeltilebilir; sonuç tek bir MP3/WAV ya da bölüm başına
   ayrı dosyalar (ZIP). Kitap uzunluğunda belgeler (12 saati aşan ses dahil) parça parça diske yazılır.
@@ -145,7 +148,8 @@ kullanılıyor; robotiklik ve titrek perde ancak bununla ve ~10 saatlik veriyle 
 ```
 app.py, api.py              Streamlit uygulaması, API
 ses_kaydi.py                seslerin ortak listesi (uygulama + API)
-okunus.py                   metni okunuşa hazırlayan kurallar (adres, telefon, kod, ekler); testi test_okunus.py
+okunus.py                   metni okunuşa hazırlayan kurallar (adres, telefon, kod, ekler, sıra sayıları); testi test_okunus.py
+duygu.py                    [gülme] gibi etiketlerin yerine hazır ses koyar; kayıtlar sesler/duygu/, üretimi sesler/duygu_uret.py
 belge.py, ses_dosyasi.py    belge okuyucular, uzun ses yazımı (MP3 akışı, 4 GB'lık WAV sınırına karşı parçalama)
 servis/                     macOS servisleri, Hugging Face Space üretimi ve şablonları
 deneyler/                   eğitim hattı; agirliklar/ ve akustik/agirliklar/ ince ayarlı sesler

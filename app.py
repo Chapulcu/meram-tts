@@ -37,6 +37,7 @@ from ses_dosyasi import FFMPEG, WAV_SINIR, SesYazici, pcm
 
 # Sesler (ve ince ayarlı seslerin dosyaları) API ile ortak kayıtta: ses_kaydi.py. Dosyaları olmayan ses listede
 # görünmez; sesler/ses_hatti.sh bir sesi bitirince uygulama yeniden başlatıldığında kendiliğinden belirir.
+import duygu  # noqa: E402
 import ses_kaydi  # noqa: E402
 from ses_kaydi import EN_IYI  # noqa: E402
 
@@ -61,6 +62,27 @@ ORNEKLER = {
     "Hikâye": "Sabahın erken saatlerinde liman henüz uyanmamıştı. Balıkçılar ağlarını sessizce topluyor, "
               "martılar ise teknelerin etrafında dönerek şanslarını deniyordu.",
 }
+if duygu.KLASOR.is_dir():     # deneme: hazır gülme ve iç çekme kayıtları varsa
+    ORNEKLER["Gülmeli hikâye"] = """Merhaba, ben Elif. Bugün size dün akşam başımdan geçen küçük bir hikâyeyi anlatacağım.
+
+[iç çekme] Çok uzun bir gündü. Eve geldiğimde tek istediğim, bir bardak çay içip dinlenmekti. Çayı demledim, koltuğa oturdum, tam gözlerimi kapatmıştım ki mutfaktan bir ses geldi.
+
+Yavaşça kalktım, kapıyı araladım. Bir de ne göreyim? [gülme] Komşunun kedisi masanın üstüne çıkmış, benim kurabiyeleri yiyor!
+
+Ona seslendim, hiç aldırmadı. Bir kurabiye daha aldı, bana baktı ve yemeye devam etti. [gülme] O kadar rahattı ki, sanki ev onundu da ben misafirdim.
+
+Komşumu aradım, durumu anlattım. Önce özür diledi, sonra o da dayanamadı. [gülme] Meğer aynı kedi, geçen hafta onun da pastasını yemiş.
+
+[iç çekme] Neyse, kurabiyeler gitti ama güzel bir hikâyem oldu. Siz siz olun, mutfak kapısını açık bırakmayın. İyi akşamlar!"""
+    ORNEKLER["Bütün etiketler"] = """[şaşırma] Bu kadar çabuk geleceğini hiç beklemiyordum. Hoş geldin!
+
+[düşünme] Seni en son ne zaman gördüğümü hatırlamaya çalışıyorum. Galiba geçen yazdı.
+
+[susturma] Biraz sessiz konuşalım, bebek içeride uyuyor.
+
+Kardeşim yine geç kaldı. [hoşnutsuzluk] Her seferinde aynı şeyi yapıyor.
+
+[iç çekme] Neyse, önemli olan hepimizin bir arada olması. [gülme] Çayı da ben demleyeyim bari!"""
 ORNEKLEME_HIZLARI = [48000, 24000, 16000, 8000]
 
 
@@ -78,8 +100,8 @@ def belge_oku(ad, veri):
 
 def seslendir(metin, tohum):
     """Bir metnin sesi, seçili örnekleme hızında float32 dizi."""
-    return tts.seslendir(metin, hiz=hiz, tohum=tohum, ornekleme=ornekleme, adim=adim, yonlendirme=yonlendirme,
-                         sicaklik=sicaklik)
+    return duygu.seslendir(tts, metin, hiz=hiz, tohum=tohum, ornekleme=ornekleme, adim=adim,
+                           yonlendirme=yonlendirme, sicaklik=sicaklik)
 
 
 def wav_bayt(audio, sample_rate):
@@ -145,6 +167,12 @@ with sekme_metin:
     st.pills("Örnek metinler", list(ORNEKLER), key="ornek", on_change=ornek_sec, label_visibility="collapsed")
     metin = st.text_area("Metin", key="metin", height=200, max_chars=10_000,
                          placeholder="Seslendirilecek Türkçe metni buraya yazın…")
+
+    if duygu.kayitlar(secilen.kimlik, "gulme"):
+        st.caption("Deneme: şu etiketleri metne yazarsan o noktada hazır ses çalar: "
+                   + " ".join(f"\\[{e}\\]" for e in duygu.GOSTER))
+    elif duygu.ETIKET.search(metin or ""):
+        st.info(f"{secilen_ses} için henüz gülme ve iç çekme kaydı yok; etiketler atlanır. Elif'le deneyebilirsin.")
 
     if st.button("Sese dönüştür", type="primary", icon=":material/graphic_eq:", width="stretch"):
         if not metin.strip():

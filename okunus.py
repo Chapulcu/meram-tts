@@ -7,9 +7,13 @@ dokunur, düz cümleler olduğu gibi geçer:
     adres        No:12/B D:7            numara oniki be daire yedi ("be" uzatılır)
     kesir        3/4'ü, 7/24            dörtte üçü, yedi yirmi dört
     eğik çizgi   Bornova/İzmir          Bornova, İzmir
-    ekler        1990'lı, SMS'le, D'nin bin dokuz yüz doksanlı, es em esle, denin
+    ekler        15inde, 1990'lı, SMS'le, D'nin bin dokuz yüz doksanlı, es em esle, denin
     telefon      0532 123 45 67         sıfır beşyüzotuz iki, yüzyirmi üç, kırk beş, altmış yedi
     kart, TC     4543 1234 5678 9010    dört beş dört üç, bir iki üç dört, …
+    blok         B Blok, Blok C         beee Blok, Blok ceee (uzatılır)
+    sıra sayısı  5. sınıf, 3 katta      beşinci sınıf, üçüncü katta
+    Roma rakamı  XIX. yüzyıl            on dokuzuncu yüzyıl
+    kayıt no     2026/10/4581           iki bin yirmi altı, on, dört bin …
     plaka, kod   35 ABC 123, TK 2412    otuz beş a be ce yüz yirmi üç, te ka iki bin …
 """
 import re
@@ -38,6 +42,25 @@ YERLESIK = {"SMS": "es em es", "TBMM": "tebe meme"}     # "te be me me" yazılı
 # Adres kısaltmaları yalnızca bir addan ya da sokak numarasından sonra açılır ("Atatürk Cad.", "1734 Sok.")
 ADRES = {"mah": "Mahallesi", "cad": "Caddesi", "cd": "Caddesi", "sok": "Sokak", "sk": "Sokak", "blv": "Bulvarı",
          "bulv": "Bulvarı", "apt": "Apartmanı"}
+
+
+ROMA = {"I": 1, "V": 5, "X": 10}
+SIRA = {"bir": "birinci", "iki": "ikinci", "üç": "üçüncü", "dört": "dördüncü", "beş": "beşinci", "altı": "altıncı",
+        "yedi": "yedinci", "sekiz": "sekizinci", "dokuz": "dokuzuncu", "on": "onuncu", "yirmi": "yirminci",
+        "otuz": "otuzuncu", "kırk": "kırkıncı", "elli": "ellinci", "altmış": "altmışıncı", "yetmiş": "yetmişinci",
+        "seksen": "sekseninci", "doksan": "doksanıncı", "yüz": "yüzüncü", "bin": "bininci"}
+# "5." büyük harften önce cümle sonu da olabilir: yalnızca bu adlardan önce sıra sayısıdır ("1734. Sokak", "4. Murat")
+SIRA_ARDI = r"(?:cadde|sokak|sokağ|köprü|levent|noter|asliye|ağır ceza|sulh|icra|hukuk|lig|uluslararası|ulusal|geleneksel|olağan)"
+# Noktasız "5 kata bıraktık" da kattır; "5 kata çıktı" (beş misli), "3 kata kadar", "toplam 4 katta" sayı olarak kalır
+KAT_SAYISI = r"(?<!toplam )(?<!yaklaşık )(?<!en az )(?<!en fazla )(?<!ortalama )(?<!her )(?<!tam )(?<!ilk )(?<!son )"
+KAT = (r"kat(?:ta(?:ki\w*|y\w+|sın\w*)?(?!\w)|tan(?!\w)(?! (?:fazla|az|çok|yüksek|alçak|oluş|ibaret|büyük|uzun))|"
+       r"a(?!\w)(?! (?:kadar|yakın|varan|dek|değin|çık|ulaş|art|yüksel|katla|var[ıd])))")
+# Tek harfli Roma rakamı kişi adının baş harfi de olabilir ("V. Hugo"): yalnızca bu sözcüklerden önce sayı sayılır
+ROMA_ARDI = (r"(?:yüzyıl|asır|bölüm|kısım|cilt|bölge|etap|dönem|kat\b|sınıf|derece|grup|ünite|madde|kolordu|ordu|dünya sava|"
+             r"meşrutiyet|murat|mehmet|ahmet|mustafa|osman|selim|bayezid|abdülhamid|mahmud|mahmut|süleyman)")
+# Kesme işareti unutulmuş ekler (15inde, 3ten, 90lar); ölçü birimleri (kg, m, sa) ve kapı harfi (12a) bunlara uymaz
+YALIN_EK = (r"s?[ıiuü](?:n(?:[ıiuü]n?|[ae]|d[ae](?:n|ki)?|c[ıiuü]\w*))?|nc[ıiuü]\w*|[dt][ae](?:n|ki(?:ler)?)?|[yn][ae]|l[ae]r\w*|"
+            r"l[ıiuü](?:k\w*|ğ\w*)?|l[ae]|[ae]r")
 
 
 def _oku(metin):
@@ -146,6 +169,25 @@ def _egik_cizgi(m):
     return (" " if sol.isdigit() else ", ").join(parcalar)
 
 
+def _numara_yolu(m):
+    """2026/10/4581, 2026/145: kayıt ve dosya numarasında "eğik çizgi" denmez, bölümler virgülle ayrılır."""
+    return _ekle(", ".join(_sayi(p) for p in m[1].split("/")), m[2])
+
+
+def _sirali(s):
+    """"21" -> yirmi birinci"""
+    *bas, son = _oku(s).split()
+    return " ".join([*bas, SIRA.get(son, son)])
+
+
+def _roma(m):
+    """XIX. yüzyıl -> on dokuzuncu yüzyıl; geçersiz dizilim (IIX) olduğu gibi kalır."""
+    d = [ROMA[h] for h in m[1]]
+    n = sum(-a if a < b else a for a, b in zip(d, [*d[1:], 0]))
+    yazim = "X" * (n // 10) + ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][n % 10]
+    return _sirali(str(n)) if yazim == m[1] else m[0]
+
+
 def _web(m):
     """www.site.com.tr/kurs -> ve ve ve nokta site nokta com nokta te re slaş kurs"""
     adres = m[1].rstrip("./?=&%-")
@@ -195,9 +237,20 @@ KURALLAR = [
     (rf"\b(\d\d) ([{BUYUK}]{{1,3}}) (\d{{2,4}})\b", lambda m: f"{_sayi(m[1])} {_harfler(m[2])} {_sayi(m[3])}"),
     (rf"(?<![\w/.,°-])(\d{{1,3}})([{BUYUK}])(?![\w/-]){EK}",
      lambda m: f"{_sayi(m[1])} {_sayi_harfi(m[2], m[3])}"),        # 14C, 5G'ye
+    (rf"(?<![\w'’.])([{BUYUK}])(?=[ -][Bb]lo[kğ])", lambda m: _sayi_harfi(m[1])),          # B Blok
+    (rf"(?<=\b[Bb]lok )([{BUYUK}])(?![\w'.])", lambda m: _sayi_harfi(m[1])),               # Blok B
+    (rf"(?<![\w.])([IVX]{{2,6}})\.(?= [{BUYUK}{KUCUK}])", _roma),
+    (rf"(?<![\w.])([IVX])\.(?= (?i:{ROMA_ARDI}))", _roma),
+    (rf"(?<![\w.,/:-])(\d+)({YALIN_EK})(?![\w/-])", r"\1'\2"),    # 15inde -> 15'inde
+    # sıra sayısı: normalizer-tr "5. kat"ı "beş. kat" okuyor
+    (rf"(?<![\w.,/:'-])([1-9]\d{{0,3}})\.(?= ?- ?[1-9]\d{{0,3}}\. [{KUCUK}])", lambda m: _sirali(m[1])),     # 5.-6. sınıf
+    (rf"(?<![\w.,/:'])([1-9]\d{{0,3}})\.(?= [{KUCUK}])(?! (?:daire|numara|kat) \d)", lambda m: _sirali(m[1])),
+    (rf"(?<![\w.,/:'-])([1-9]\d{{0,3}})\.(?= (?i:{ROMA_ARDI}|{SIRA_ARDI}))", lambda m: _sirali(m[1])),
+    (rf"(?i:{KAT_SAYISI})(?<![\w.,/:'-])(?<!\d )([1-9]\d?)(?= (?i:{KAT}))", lambda m: _sirali(m[1])),
     # eğik çizgi
     (r"(?<![\w/])(0?[1-9]|[12]\d|3[01])/(0?[1-9]|1[0-2])/((?:19|20)\d\d)(?![\w/])", r"\1.\2.\3"),   # gün/ay/yıl
     (r"(?<![\w/])7/24(?![\w/])", "yedi yirmi dört"),
+    (rf"(?<![\w/.,-])(\d+(?:/\d+){{2,}}|(?:19|20)\d\d/\d+)(?![\w/-]|[.,]\d){EK}", _numara_yolu),
     (rf"(?<![\w/.,])(\d{{1,2}})/(\d{{1,2}})(?![\w/]|[.,]\d){EK}", _kesir),
     (r"(?<![\w/.@:-])(\w+)/(\w+)(?![\w/@]|\.\w)", _egik_cizgi),
     # ekler
@@ -207,7 +260,7 @@ KURALLAR = [
      lambda m: m[0] if UNLU & set(m[1]) or _kucuk(_oku(m[1])) != _kucuk(m[1]) else _harfler(m[1])),
 ]
 KURALLAR = [(re.compile(desen, re.I if "mah|" in desen else 0), yeni) for desen, yeni in KURALLAR]
-GEREKLI = re.compile(rf"[\d½¼¾⅓⅔]|/|'|\b(?:{'|'.join(YERLESIK)})\b|[{BUYUK}]{{2}}|www|\b(?:{'|'.join(ADRES)})\.", re.I)
+GEREKLI = re.compile(rf"[\d½¼¾⅓⅔]|/|'|\b(?:{'|'.join(YERLESIK)})\b|[{BUYUK}]{{2}}|www|\bblo[kğ]|(?<!\w)[IVX]\.|\b(?:{'|'.join(ADRES)})\.", re.I)
 
 
 def isaretsiz(metin):

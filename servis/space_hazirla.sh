@@ -25,12 +25,14 @@ trap 'rm -rf "$GECICI"' EXIT
 
 chmod 755 "$GECICI"
 cp -R "$PROJE/servis/space_sablon/." "$GECICI/"
-cp "$PROJE"/app.py "$PROJE"/belge.py "$PROJE"/ses_dosyasi.py "$PROJE"/ses_kaydi.py "$PROJE"/okunus.py "$PROJE/deneyler/akustik/ornekle.py" "$GECICI/"
+cp "$PROJE"/app.py "$PROJE"/belge.py "$PROJE"/ses_dosyasi.py "$PROJE"/ses_kaydi.py "$PROJE"/okunus.py "$PROJE"/duygu.py "$PROJE/deneyler/akustik/ornekle.py" "$GECICI/"
 
-mkdir -p "$GECICI/agirliklar"
+mkdir -p "$GECICI/agirliklar" "$GECICI/sesler/duygu"
 for ses in "${SESLER[@]}"; do
   [ "$ses" = ema ] && continue   # EMA'nın kendi sesi dosya istemez; Hugging Face'ten iner
   dosya=${ses//-/_}
+  # [gülme] gibi etiketlerin hazır sesleri
+  if [ -d "$PROJE/sesler/duygu/$ses" ]; then cp -R "$PROJE/sesler/duygu/$ses" "$GECICI/sesler/duygu/"; fi
   akustik="$PROJE/deneyler/akustik/agirliklar/ema_$dosya.pt"
   cozucu="$PROJE/deneyler/agirliklar/decoder_$dosya.pt"
   if [ ! -f "$akustik" ] || [ ! -f "$cozucu" ]; then

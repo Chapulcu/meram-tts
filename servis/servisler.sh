@@ -48,10 +48,13 @@ secilen() { [ -n "${1:-}" ] && echo "$1" || echo "${HIZMETLER[@]}"; }
 
 kopyala() {
   mkdir -p "$CALISMA/deneyler/akustik/agirliklar" "$CALISMA/deneyler/agirliklar" "$CALISMA/.streamlit"
-  cp "$PROJE"/api.py "$PROJE"/app.py "$PROJE"/belge.py "$PROJE"/ses_kaydi.py "$PROJE"/ses_dosyasi.py "$PROJE"/okunus.py "$CALISMA/"
+  cp "$PROJE"/api.py "$PROJE"/app.py "$PROJE"/belge.py "$PROJE"/ses_kaydi.py "$PROJE"/ses_dosyasi.py "$PROJE"/okunus.py "$PROJE"/duygu.py "$CALISMA/"
   # Kişisel sesler isteğe bağlı (kisisel_sesler.ornek.py); yoksa eski kopya da kaldırılır
   if [ -f "$PROJE/kisisel_sesler.py" ]; then cp "$PROJE/kisisel_sesler.py" "$CALISMA/"; else rm -f "$CALISMA/kisisel_sesler.py"; fi
   cp "$PROJE/deneyler/akustik/ornekle.py" "$CALISMA/deneyler/akustik/"
+  # [gülme] gibi etiketlerin hazır sesleri
+  mkdir -p "$CALISMA/sesler/duygu"
+  rsync -a --delete "$PROJE/sesler/duygu/" "$CALISMA/sesler/duygu/"
   # Ses ağırlıkları: yalnızca bitmiş olanlar (.pt), eskiler silinir
   rsync -a --delete --include='ema_*.pt' --exclude='*' "$PROJE/deneyler/akustik/agirliklar/" "$CALISMA/deneyler/akustik/agirliklar/"
   rsync -a --delete --include='decoder_*.pt' --exclude='*' "$PROJE/deneyler/agirliklar/" "$CALISMA/deneyler/agirliklar/"
